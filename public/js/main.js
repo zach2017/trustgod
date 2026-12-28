@@ -7,10 +7,12 @@
 //   ?test                 for automated tests: no frame loop, no fades
 // ─────────────────────────────────────────────────────────────────────────────
 import { Hud } from "./ui/hud.js";
+import { GuideWizard } from "./ui/guide.js";
 import { Input } from "./engine/input.js";
 import { AudioEngine } from "./engine/audio.js";
 import { Session } from "./net/session.js";
 import { Game } from "./game/game.js";
+import { assetUrl } from "./config.js";
 import { SCENES } from "./content/scenes.js";
 import { TRANSLATION } from "./content/verses.js";
 import { cleanName, cleanCode } from "./shared/rules.js";
@@ -31,7 +33,8 @@ async function start(carried) {
   const audio = new AudioEngine();
   const input = new Input({ canvas: $("view"), joy: $("joy"), knob: $("knob"), btnJump: $("btnJump"), btnFire: $("btnFire") });
   const session = new Session();
-  input.onTouchMode = (v) => document.body.classList.toggle("touch", v);
+  const guide = new GuideWizard({ hud, isTouch: input.touch, disabled: TEST || params.get("peek") === "1" });
+  input.onTouchMode = (v) => { document.body.classList.toggle("touch", v); guide.setTouchMode(v); };
   document.body.classList.toggle("touch", input.touch);
   input.onAnyPress = () => audio.start();
 
@@ -40,7 +43,18 @@ async function start(carried) {
 
   // `carried` is state handed over when the page is refreshed with a new version.
   let save = (carried && carried.progress ? carried : null) || loadSave();
-  let prefs = { sound: save?.sound !== false, speed: save?.speed || 3 };
+  const TEXT_SCALES = [0.98, 1.06, 1.15, 1.26, 1.38];
+  const initialScaleIdx = Number.isInteger(save?.textIdx) ? Math.max(0, Math.min(TEXT_SCALES.length - 1, save.textIdx)) : 2;
+  let prefs = { sound: save?.sound !== false, speed: save?.speed || 3, textIdx: initialScaleIdx };
+  const applyTextScale = (announce = false) => {
+    const scale = TEXT_SCALES[prefs.textIdx];
+    const pct = Math.round(scale * 100);
+    document.documentElement.style.setProperty("--text-scale", String(scale));
+    if ($("btnTextSize")) $("btnTextSize").textContent = prefs.textIdx === TEXT_SCALES.length - 1 ? "A↺" : "A+";
+    if ($("btnTextLobby")) $("btnTextLobby").textContent = `A+ ${pct}%`;
+    if (announce && game?.playing) hud.toast(`Text size: ${pct}%`);
+  };
+  applyTextScale(false);
   audio.setOn(prefs.sound);
 
   session.startSolo(save?.name || "Traveler", save?.progress);
@@ -57,15 +71,15 @@ async function start(carried) {
   const paramScene = Number(params.get("scene"));
   const initialBackdrop = (paramScene >= 1 && paramScene <= 9) ? paramScene : (save?.scene || 4);
   game.showBackdrop(initialBackdrop);
-  window.trustPath = { game, session, hud, input, audio }; // handy in the browser console
+  window.trustPath = { game, session, hud, input, audio, guide }; // handy in the browser console
 
   const persist = () => {
-    const base = { name: session.me.name, sound: prefs.sound, speed: prefs.speed };
+    const base = { name: session.me.name, sound: prefs.sound, speed: prefs.speed, textIdx: prefs.textIdx };
     if (session.mode === "solo") writeSave({ ...base, progress: session.progress, scene: game.sceneId });
     else writeSave({ ...(loadSave() || {}), ...base }); // keep the solo journey, update the name
   };
   const snapshot = () => ({
-    name: session.me.name, sound: prefs.sound, speed: prefs.speed, playing: game.playing && session.mode === "solo",
+    name: session.me.name, sound: prefs.sound, speed: prefs.speed, textIdx: prefs.textIdx, playing: game.playing && session.mode === "solo",
     progress: session.mode === "solo" ? session.progress : undefined, scene: game.sceneId,
   });
   window.claude?.hot?.snapshot?.(snapshot);
@@ -78,7 +92,7 @@ async function start(carried) {
   for (const s of SCENES) {
     const li = document.createElement("li"), b = document.createElement("b"), t = document.createElement("span");
     li.className = "r" + s.row + (s.id === initialBackdrop ? " active" : "");
-    if (s.image) li.style.backgroundImage = `url("${s.image}")`;
+    if (s.image) li.style.backgroundImage = `url("${assetUrl(s.image)}")`;
     li.title = `Preview Scene ${s.id}: ${s.title}`;
     b.textContent = String(s.id);
     t.textContent = s.title;
@@ -117,6 +131,19 @@ async function start(carried) {
   });
   if (params.get("peek") === "1") $("btnPeek")?.click();
 
+  const cycleTextSize = () => {
+    prefs.textIdx = (prefs.textIdx + 1) % TEXT_SCALES.length;
+    applyTextScale(true);
+    persist();
+  };
+  $("btnTextSize")?.addEventListener("click", cycleTextSize);
+  $("btnTextLobby")?.addEventListener("click", cycleTextSize);
+  $("btnGuideLobby")?.addEventListener("click", () => guide.open(0));
+  $("btnGuide")?.addEventListener("click", () => guide.open(0));
+  hud.on.guide = () => guide.open(0);
+  if (params.get("guide") === "1") guide.open(0);
+  else guide.maybeShowFirstTimeBanner();
+
   $("btnSolo").textContent = "Walk alone";
       showResume();
     });
@@ -129,6 +156,19 @@ async function start(carried) {
     $("btnPeek").textContent = peeking ? "Show menu" : "Preview 3D";
   });
   if (params.get("peek") === "1") $("btnPeek")?.click();
+
+  const cycleTextSize = () => {
+    prefs.textIdx = (prefs.textIdx + 1) % TEXT_SCALES.length;
+    applyTextScale(true);
+    persist();
+  };
+  $("btnTextSize")?.addEventListener("click", cycleTextSize);
+  $("btnTextLobby")?.addEventListener("click", cycleTextSize);
+  $("btnGuideLobby")?.addEventListener("click", () => guide.open(0));
+  $("btnGuide")?.addEventListener("click", () => guide.open(0));
+  hud.on.guide = () => guide.open(0);
+  if (params.get("guide") === "1") guide.open(0);
+  else guide.maybeShowFirstTimeBanner();
 
   $("btnSolo").textContent = "Walk alone";
   showResume();
@@ -188,13 +228,17 @@ async function start(carried) {
   $("btnMap").addEventListener("click", () => game.openMap());
   $("btnVerses").addEventListener("click", () => hud.openJournal(game.progress, session.mode !== "solo"));
   const openMenu = () => hud.openMenu({
-    sound: prefs.sound, speed: prefs.speed, mode: session.mode, code: session.code,
+    sound: prefs.sound, speed: prefs.speed, textPct: Math.round(TEXT_SCALES[prefs.textIdx] * 100), mode: session.mode, code: session.code,
     players: session.roster.length, finished: game.progress.finished,
   });
   $("btnMenu").addEventListener("click", openMenu);
 
   hud.on.sound = () => { prefs.sound = !prefs.sound; audio.setOn(prefs.sound); persist(); openMenu(); };
   hud.on.speed = (d) => { prefs.speed = Math.max(1, Math.min(5, prefs.speed + d)); game.lookSpeed = prefs.speed; persist(); openMenu(); };
+  hud.on.textScale = (d) => {
+    prefs.textIdx = Math.max(0, Math.min(TEXT_SCALES.length - 1, prefs.textIdx + d));
+    applyTextScale(false); persist(); openMenu();
+  };
   hud.on.summary = () => game.openSummary();
   hud.on.restart = () => {
     if (session.mode !== "solo") return;
@@ -224,9 +268,11 @@ async function start(carried) {
   input.onKey = (code) => {
     if (!game.playing) return;
     if (hud.cardOpen) { if (code === "Enter" || code === "KeyE" || code === "Escape") hud.dismissCard(); return; }
+    if (hud.overlay === "guide") { if (code === "Escape") guide.close(); return; }
     if (hud.overlay) { if (code === "Escape" || code === "KeyM") hud.close(); return; }
     if (code === "KeyM") game.openMap();
     else if (code === "KeyJ") hud.openJournal(game.progress, session.mode !== "solo");
+    else if (code === "KeyH") guide.open(0);
     else if (code === "Escape" || code === "KeyP") openMenu();
     else if ((code === "KeyT" || code === "Enter") && session.online) chat(true);
   };

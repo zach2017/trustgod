@@ -78,4 +78,16 @@ assert.equal(race.groupTrust(), 0);
 for (let i = 3; i <= 6; i++) assert.ok(race.join("p" + i, "P" + i));
 assert.equal(race.join("p7", "Late"), null, "a room holds six players");
 
+// ── timed bonus scoring awards strictly higher points than expired timer ──
+const fast = newProgress(), slow = newProgress();
+assert.ok(applyShot(fast, "s1b1", "me", "Me", 0.9));
+assert.ok(applyShot(slow, "s1b1", "me", "Me", 0));
+assert.ok(fast.score > slow.score, "shooting within timer scores higher");
+assert.equal(fast.timedHits, 1);
+assert.equal(slow.timedHits, 0);
+assert.ok(applyAnswer(fast, "s1q1", "b", "me", "Me", 0.8));
+assert.ok(applyAnswer(slow, "s1q1", "b", "me", "Me", 0));
+assert.ok(fast.score > slow.score + 100, "answering within timer scores significantly higher");
+assert.equal(fast.timedHits, 2);
+
 console.log("All rule checks passed.");

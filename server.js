@@ -49,7 +49,19 @@ const httpServer = createServer(app);
 // (open the game with ?server=https://your-server). Set CORS_ORIGIN to lock it down.
 const io = new Server(httpServer, { cors: { origin: process.env.CORS_ORIGIN || "*" } });
 
-app.use(express.static(path.join(here, "public")));
+app.use(express.static(path.join(here, "public"), {
+  etag: true,
+  lastModified: true,
+  maxAge: 0,
+  setHeaders(res, filePath) {
+    // Always revalidate so updated graphics, shaders, and scripts show immediately without stale cache.
+    if (filePath.endsWith(".html")) {
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+    } else {
+      res.setHeader("Cache-Control", "no-cache, must-revalidate");
+    }
+  },
+}));
 app.get("/health", (_req, res) => res.json({ ok: true, rooms: rooms.size }));
 
 /** room code → Room */
@@ -110,11 +122,11 @@ io.on("connection", (socket) => {
   });
 
   socket.on("answer", (m) => {
-    if (room && room.answer(pid, m?.q, m?.c)) sendProgress({ type: "answer", q: m.q, c: m.c, by: pid });
+    if (room && room.answer(pid, m?.q, m?.c, m?.r)) sendProgress({ type: "answer", q: m.q, c: m.c, by: pid });
   });
 
   socket.on("shoot", (m) => {
-    if (room && room.shoot(pid, m?.b)) sendProgress({ type: "shoot", b: m.b, by: pid });
+    if (room && room.shoot(pid, m?.b, m?.r)) sendProgress({ type: "shoot", b: m.b, by: pid });
   });
 
   socket.on("finish", () => {

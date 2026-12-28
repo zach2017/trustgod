@@ -27,10 +27,19 @@ export const MODES = {
 export const PLAYER_COLORS = ["#f7c95c", "#63c7ee", "#ff8f73", "#8be0a4", "#c5a8ff", "#ffb6d2"];
 
 export function newProgress() {
-  return { answers: {}, bots: {}, maxScene: 1, trust: 0, finished: false };
+  return { answers: {}, bots: {}, maxScene: 1, trust: 0, score: 0, timedHits: 0, finished: false };
 }
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const cleanRatio = (r) => (Number.isFinite(r) ? clamp(r, 0, 1) : 0);
+
+export const SCORE_RULES = {
+  orbBase: 50,
+  orbSpeedMax: 100,
+  answerFirstBase: 200,
+  answerFirstSpeedMax: 250,
+  answerRetryBase: 100,
+};
 
 /** True when every earlier question in the same scene has been resolved. */
 export function stationReached(progress, st) {
@@ -64,7 +73,7 @@ export function currentStation(progress, sceneId) {
  * may try again, which opens the path but does not change the score.
  * Returns true if the answer was accepted.
  */
-export function applyAnswer(progress, stationId, choiceId, by = "", name = "") {
+export function applyAnswer(progress, stationId, choiceId, by = "", name = "", timeRatio = 0) {
   const st = QUESTIONS.get(stationId);
   const choice = st?.choices.find((c) => c.id === choiceId);
   if (!st || !choice) return false;
@@ -74,7 +83,22 @@ export function applyAnswer(progress, stationId, choiceId, by = "", name = "") {
   if (a.resolved || a.tries.some((t) => t.c === choiceId)) return false;
 
   const first = a.tries.length === 0;
-  a.tries.push({ c: choiceId, by, name });
+  const r = cleanRatio(timeRatio);
+  let pts = 0;
+  let timed = false;
+  if (choice.correct) {
+    if (first) {
+      const bonus = Math.round(r * SCORE_RULES.answerFirstSpeedMax);
+      pts = SCORE_RULES.answerFirstBase + bonus;
+      timed = bonus > 0;
+    } else {
+      pts = SCORE_RULES.answerRetryBase;
+    }
+    progress.score = (progress.score || 0) + pts;
+    if (timed) progress.timedHits = (progress.timedHits || 0) + 1;
+  }
+
+  a.tries.push({ c: choiceId, by, name, pts, timed });
   if (first) progress.trust = clamp(progress.trust + (choice.correct ? st.weight : -st.weight), -100, 100);
   if (choice.correct) {
     a.resolved = true;
@@ -86,11 +110,17 @@ export function applyAnswer(progress, stationId, choiceId, by = "", name = "") {
 }
 
 /** A player shot an orb. Returns true if it had not been shot before. */
-export function applyShot(progress, botId, by = "", name = "") {
+export function applyShot(progress, botId, by = "", name = "", timeRatio = 0) {
   const bot = BOTS.get(botId);
   if (!bot || progress.bots[botId]) return false;
   if (!stationReached(progress, QUESTIONS.get(bot.stationId))) return false;
-  progress.bots[botId] = { by, name };
+  const r = cleanRatio(timeRatio);
+  const bonus = Math.round(r * SCORE_RULES.orbSpeedMax);
+  const pts = SCORE_RULES.orbBase + bonus;
+  const timed = bonus > 0;
+  progress.score = (progress.score || 0) + pts;
+  if (timed) progress.timedHits = (progress.timedHits || 0) + 1;
+  progress.bots[botId] = { by, name, pts, timed };
   return true;
 }
 
@@ -171,14 +201,14 @@ export class Room {
     return this.players.get(pid)?.progress || null;
   }
 
-  answer(pid, stationId, choiceId) {
+  answer(pid, stationId, choiceId, timeRatio = 0) {
     const p = this.players.get(pid);
-    return !!p && applyAnswer(this.progressFor(pid), stationId, choiceId, pid, p.name);
+    return !!p && applyAnswer(this.progressFor(pid), stationId, choiceId, pid, p.name, timeRatio);
   }
 
-  shoot(pid, botId) {
+  shoot(pid, botId, timeRatio = 0) {
     const p = this.players.get(pid);
-    return !!p && applyShot(this.progressFor(pid), botId, pid, p.name);
+    return !!p && applyShot(this.progressFor(pid), botId, pid, p.name, timeRatio);
   }
 
   finish(pid) {
@@ -192,7 +222,7 @@ export class Room {
       const pr = this.progressFor(p.id);
       return {
         id: p.id, name: p.name, color: p.color, scene: p.scene, connected: p.connected,
-        trust: pr.trust, verses: versesFound(pr), finished: pr.finished,
+        trust: pr.trust, score: pr.score || 0, verses: versesFound(pr), finished: pr.finished,
       };
     });
   }

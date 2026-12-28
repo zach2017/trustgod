@@ -3,7 +3,7 @@
 import * as THREE from "../lib/three.js";
 
 const FONT = '"Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif';
-const PX = 46; // font size on the canvas, in pixels
+const PX = 52; // larger, sharper font size on 3D world labels
 
 function wrap(ctx, text, maxWidth) {
   const lines = [];
@@ -44,7 +44,7 @@ function toSprite(canvas, worldPerPx, opts = {}) {
  * Options: color, bg, border, maxWidth (in pixels of canvas text), weight.
  */
 export function makeLabel(text, opts = {}) {
-  const size = opts.size ?? 0.45;
+  const size = (opts.size ?? 0.45) * 1.16;
   const weight = opts.weight ?? 700;
   const pad = opts.bg ? 22 : 8;
   const lineH = PX * 1.22;
@@ -90,7 +90,7 @@ export function makeSign(letter, words, color) {
   ctx.shadowColor = "rgba(5,8,20,0.95)"; ctx.shadowBlur = 9;
   ctx.fillStyle = "#fff8e7";
   lines.forEach((l, i) => ctx.fillText(l, w / 2, top + lineH * (i + 0.5)));
-  return toSprite(canvas, 1 / 105);
+  return toSprite(canvas, 1 / 92);
 }
 
 let glowTex = null;

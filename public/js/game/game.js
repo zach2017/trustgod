@@ -122,6 +122,9 @@ export class Game {
     this.lastShot = -9;
     this.netClock = 0;
     this.tip = 0;
+    this.stationTimerMax = CONFIG.timer.seconds;
+    this.stationTimer = 0;
+    this.timerStationId = null;
     this.shift = 0; this.shiftWant = 0; this.viewClock = 0; // how far the view is raised to clear the question card
 
     // ── wiring ──
@@ -161,9 +164,10 @@ export class Game {
     const pick = id || (this.progress.maxScene >= 4 ? 4 : 4);
     this.buildScene(clamp(pick, 1, 9), "start", true);
     this.rig.pitch = 0.14;
-    // Keep the backdrop calm: no orbs, no answer signs.
+    // Keep the backdrop calm and unobstructed: no orbs, answer signs, or back-portal text.
     for (const b of this.bots.list) b.group.visible = false;
     for (const s of this.stations) for (const p of s.platforms) p.group.visible = false;
+    if (this.back) this.back.group.visible = false;
   }
 
   /** Leave the title screen and start playing. */
@@ -243,14 +247,15 @@ export class Game {
 
     const sp = backdrop
       ? (id === 6 && this.level.terraces[1]
-          ? polar(this.level.terraces[1], 180, 5.5)
-          : polar(this.level.terraces[0], 180, 5.0))
+          ? polar(this.level.terraces[1], 180, 3.0)
+          : polar(this.level.terraces[0], 180, 0.8))
       : (arrive === "end" ? this.level.endSpawn : this.level.spawn);
     this.player.teleport(sp.x, sp.y + 0.05, sp.z, sp.yaw || 0);
     this.rig.reset(sp.yaw || 0);
     this.lastTerrace = arrive === "end" ? def.stations.length : -1;
     this.maxTerrace = this.lastTerrace;
     this.dwellOn = null; this.dwell = 0;
+    this.timerStationId = null; this.stationTimer = 0;
     if (!backdrop) {
       this.session.setScene(id);
       this.hud.setScene(def);
@@ -412,24 +417,44 @@ export class Game {
     const p = this.progress;
     this.hud.setTrust(p.trust);
     this.hud.setVerses(versesFound(p));
+    this.hud.setScore(p.score || 0);
     const st = this.level ? currentStation(p, this.sceneId) : null;
-    if (!st || !this.playing || this.maxTerrace < st.index) this.hud.question(null);
-    else this.hud.question(st, p, whispersLeft(p, st));
+    if (!st || !this.playing || this.maxTerrace < st.index) {
+      this.hud.question(null);
+      if (!st) { this.timerStationId = null; this.stationTimer = 0; this.hud.setTimer(0, this.stationTimerMax, false); }
+    } else {
+      if (this.timerStationId !== st.id) {
+        this.timerStationId = st.id;
+        this.stationTimer = this.stationTimerMax;
+      }
+      this.hud.question(st, p, whispersLeft(p, st));
+      this.hud.setTimer(this.stationTimer, this.stationTimerMax, true);
+    }
   }
 
-  /** First-time hints, in the first scene only. */
+  /** Fraction (0..1) of bonus timer left on the current active station. */
+  timeRatio() {
+    if (!this.timerStationId || this.stationTimer <= 0) return 0;
+    return clamp(this.stationTimer / this.stationTimerMax, 0, 1);
+  }
+
+  /** First-time hints and live skill walkthrough checklist, in the first scene only. */
   updateTips() {
-    if (!this.tip || !this.playing) { if (this.tip === 0) this.hud.hint(null); return; }
+    if (!this.tip || !this.playing) {
+      if (this.tip === 0) { this.hud.hint(null); this.hud.setCoach(null); }
+      return;
+    }
     const touch = this.input.touch, p = this.player;
     const found = versesFound(this.progress) > 0, answered = !!this.progress.answers.s1q1;
-    if (answered) { this.tip = 0; this.hud.hint(null); return; }
+    if (answered) { this.tip = 0; this.hud.hint(null); this.hud.setCoach(null); return; }
     if (this.tip === 1 && Math.hypot(p.x - this.level.spawn.x, p.z - this.level.spawn.z) > 1.5) this.tip = 2;
     if (this.tip === 2 && this.maxTerrace >= 0) this.tip = 3;
     if (this.tip === 3 && found) this.tip = 4;
+    this.hud.setCoach(this.hud.cardOpen ? null : this.tip);
     this.hud.hint([null,
       touch ? "Left stick to move. Drag the view to look around." : "Move with W A S D. Click the view to look around.",
       touch ? "Press the arrow button to jump across the stones." : "Press Space to jump across the stones.",
-      touch ? "Tap a glowing orb to see what is written." : "Aim at a glowing orb and click.",
+      touch ? "Tap a glowing orb to see what is written." : "Aim at a glowing orb and click (or press F).",
       "Jump onto the answer you believe, and stay on it.",
     ][this.hud.cardOpen ? 0 : this.tip]);
   }
@@ -473,13 +498,19 @@ export class Game {
     this.audio.sfx(ev.correct ? "right" : "wrong");
     if (ev.correct) this.audio.sfx("rise");
     if (mine) {
+      const pts = ev.rec.pts || 0;
+      const bonusTxt = pts > 0
+        ? (ev.rec.timed ? `⚡ +${pts} pts (Timed Bonus!) · ` : `+${pts} pts · `)
+        : "";
       this.hud.card({
         sceneId: this.sceneId,
         eyebrow: `You stood on ${ev.platform.letter}`, claim: c.text,
         verdict: ev.correct ? "It holds." : "It gives way.", verdictKind: ev.correct ? "right" : "wrong",
         written: true, verse: v.text, ref: v.ref, note: c.feedback,
-        delta: ev.first ? `Trust ${ev.correct ? "+" : "−"}${def.weight}` : "No change. Your first step was already counted.",
-        deltaKind: ev.first ? (ev.correct ? "up" : "down") : "same",
+        delta: ev.first
+          ? `${bonusTxt}Trust ${ev.correct ? "+" : "−"}${def.weight}`
+          : `${bonusTxt}No Trust change (first step already counted).`,
+        deltaKind: ev.first ? (ev.correct ? "up" : "down") : (pts > 0 ? "up" : "same"),
       });
     } else {
       this.hud.toast(`${ev.rec.name || "Someone"} stood on ${ev.platform.letter}. ${ev.correct ? "It holds." : "It gives way."}`, ev.correct ? "right" : "wrong");
@@ -499,6 +530,10 @@ export class Game {
     }
     if (mine) {
       const cmp = d.compare ? verse(d.compare) : null;
+      const pts = rec.pts || 0;
+      const ptsLine = pts > 0
+        ? (rec.timed ? `⚡ Quick Hit! +${pts} pts (Timed Bonus)` : `+${pts} pts`)
+        : "";
       this.hud.card({
         sceneId: this.sceneId,
         eyebrow: bot.whisper ? "A whisper says" : "It is written",
@@ -506,6 +541,8 @@ export class Game {
         written: bot.whisper, verse: v.text, ref: v.ref,
         compare: cmp ? { label: d.compareLabel || "Compare", text: cmp.text, ref: cmp.ref } : null,
         note: d.note,
+        delta: ptsLine,
+        deltaKind: rec.timed ? "up" : "same",
       });
     } else {
       this.hud.toast(`${rec.name || "Someone"} opened ${v.ref}.`);
@@ -556,6 +593,10 @@ export class Game {
     // Input. Cards and menus hold the player still, but the world keeps moving.
     const held = hud.blocking || this.busy || !this.playing;
     input.enabled = !held;
+    if (this.timerStationId && !held) {
+      this.stationTimer = Math.max(0, this.stationTimer - dt);
+      this.hud.setTimer(this.stationTimer, this.stationTimerMax, true);
+    }
     const look = input.takeLook(), jump = input.takeJump(), fire = input.takeFire();
     if (!held) this.rig.look(look.dx, look.dy, (input.touch ? CONFIG.camera.touchSens : CONFIG.camera.mouseSens) * (0.4 + this.lookSpeed * 0.2));
     else if (!this.playing) this.rig.yaw += dt * 0.045; // slow cinematic orbit behind the title screen
@@ -626,7 +667,7 @@ export class Game {
       plat.station.setFill(plat, this.dwell / CONFIG.station.dwell);
       if (this.dwell >= CONFIG.station.dwell && this.time - plat.sentAt > 1.5) {
         plat.sentAt = this.time;
-        this.session.answer(plat.station.def.id, plat.choice.id);
+        this.session.answer(plat.station.def.id, plat.choice.id, this.timeRatio());
       }
     } else this.clearDwell();
 
@@ -683,7 +724,7 @@ export class Game {
       const left = b.pos.distanceTo(b.to), step = CONFIG.shoot.boltSpeed * dt;
       if (left <= step) {
         this.glow.burst(b.to.x, b.to.y, b.to.z, { count: 10, speed: 3, life: 0.4, size: 0.3, color: 0xfff0b8 });
-        if (b.bot && b.bot.state === "alive") this.session.shoot(b.bot.def.id);
+        if (b.bot && b.bot.state === "alive") this.session.shoot(b.bot.def.id, this.timeRatio());
         this.scene.remove(b.sprite);
         b.sprite.material.dispose();
         this.bolts.splice(i, 1);
@@ -710,7 +751,8 @@ export class Game {
       ? Math.round(roster.reduce((sum, p) => sum + p.trust, 0) / roster.length)
       : this.progress.trust;
     this.hud.openSummary({
-      trust: this.progress.trust, groupTrust, mode: s.mode, players: roster,
+      trust: this.progress.trust, groupTrust, score: this.progress.score || 0, timedHits: this.progress.timedHits || 0,
+      mode: s.mode, players: roster,
       path: pathOf(this.progress), found: versesFound(this.progress),
       canRestart: s.mode === "solo",
       onMap: () => this.openMap(),

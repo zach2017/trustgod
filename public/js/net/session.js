@@ -111,14 +111,14 @@ export class Session {
   }
 
   // ── actions (the same calls in both modes) ──
-  answer(stationId, choiceId) {
-    if (this.online) this.socket.emit("answer", { q: stationId, c: choiceId });
-    else if (this.room.answer("me", stationId, choiceId)) this.changed({ type: "answer", q: stationId, c: choiceId, by: "me" });
+  answer(stationId, choiceId, timeRatio = 0) {
+    if (this.online) this.socket.emit("answer", { q: stationId, c: choiceId, r: timeRatio });
+    else if (this.room.answer("me", stationId, choiceId, timeRatio)) this.changed({ type: "answer", q: stationId, c: choiceId, by: "me" });
   }
 
-  shoot(botId) {
-    if (this.online) this.socket.emit("shoot", { b: botId });
-    else if (this.room.shoot("me", botId)) this.changed({ type: "shoot", b: botId, by: "me" });
+  shoot(botId, timeRatio = 0) {
+    if (this.online) this.socket.emit("shoot", { b: botId, r: timeRatio });
+    else if (this.room.shoot("me", botId, timeRatio)) this.changed({ type: "shoot", b: botId, by: "me" });
   }
 
   finish() {

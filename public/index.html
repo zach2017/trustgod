@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=20261228-4">
 </head>
 <body>
 <div id="app">
@@ -31,19 +31,48 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h6a2 2 0 0 1 1 .3A2 2 0 0 1 13 4h6v15h-6a1 1 0 0 0-1 1 1 1 0 0 0-1-1H5zm2 2v11h4V6zm6 0v11h4V6z"/></svg>
         <span id="verseCount">0</span>
       </button>
+      <button id="btnTextSize" class="pill text-btn" type="button" aria-label="Increase text size" title="Increase text size (A+)">A+</button>
+      <button id="btnGuide" class="icon" type="button" aria-label="How to play walkthrough guide" title="Walkthrough guide (?)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 15.2a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4zm1.3-3.4v.7h-2.2v-1.2c0-1.4.9-2 1.8-2.6.8-.5 1.3-.9 1.3-1.7 0-1-.8-1.6-2-1.6-1.1 0-1.9.6-2.2 1.6l-2-.7C8.5 6.4 10.1 5.4 12.2 5.4c2.5 0 4.2 1.4 4.2 3.5 0 1.6-.9 2.5-1.9 3.2-.7.5-1.2.9-1.2 1.7z"/></svg>
+      </button>
       <button id="btnMenu" class="icon" type="button" aria-label="Menu">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zM4 11h16v2H4zM4 16h16v2H4z"/></svg>
       </button>
     </header>
 
-    <div id="trust" role="meter" aria-label="Trust meter" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
-      <span class="pole self">Self</span>
-      <div class="track"><div class="fill"></div><div class="mid"></div><div class="mark"></div></div>
-      <span class="pole god">God</span>
-      <output id="trustVal">0</output>
+    <div id="statusRow">
+      <div id="trust" role="meter" aria-label="Trust meter" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
+        <span class="pole self">Self</span>
+        <div class="track"><div class="fill"></div><div class="mid"></div><div class="mark"></div></div>
+        <span class="pole god">God</span>
+        <output id="trustVal">0</output>
+      </div>
+      <div id="scoreBar" aria-label="Bonus timer and score">
+        <span id="timerPill" class="stat-pill timer" hidden title="Hit orbs and answers before the timer runs out for higher bonus points">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2h6v2H9zm3 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12zm-1 2v5l4 2 .8-1.4-3.3-1.6V10z"/></svg>
+          <output id="timerVal">0:30</output>
+        </span>
+        <span id="scorePill" class="stat-pill score" title="Total points (higher when hitting within the timer)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01z"/></svg>
+          <output id="scoreVal">0</output>
+        </span>
+      </div>
     </div>
 
     <div id="players"></div>
+    <aside id="coach" hidden aria-label="Walkthrough checklist">
+      <div class="coach-head">
+        <span class="coach-label">Quick Walkthrough</span>
+        <button id="coachGuide" type="button" class="coach-link">5-Step Guide</button>
+        <button id="coachHide" type="button" class="coach-x" aria-label="Hide walkthrough checklist">×</button>
+      </div>
+      <ol class="coach-steps">
+        <li id="csMove"><i>1</i><span>Move</span></li>
+        <li id="csJump"><i>2</i><span>Jump stones</span></li>
+        <li id="csOrb"><i>3</i><span>Shoot orb</span></li>
+        <li id="csPick"><i>4</i><span>Choose</span></li>
+      </ol>
+    </aside>
     <div id="caption" hidden><p></p><cite></cite></div>
 
     <!-- prompts sit low, near the thumbs; narration stays at the top -->
@@ -140,13 +169,20 @@
       <div class="stack">
         <button class="primary" type="button" data-close>Keep walking</button>
         <button type="button" id="mSound" aria-pressed="true">Sound: on</button>
+        <div class="row" role="group" aria-label="Text size">
+          <span>Text size</span>
+          <button type="button" id="mTextSmaller" aria-label="Smaller text">A−</button>
+          <output id="mTextScale">115%</output>
+          <button type="button" id="mTextLarger" aria-label="Larger text">A+</button>
+        </div>
         <div class="row" role="group" aria-label="Look speed">
           <span>Look speed</span>
           <button type="button" id="mSlower" aria-label="Slower">−</button>
           <output id="mSpeed">3</output>
           <button type="button" id="mFaster" aria-label="Faster">+</button>
         </div>
-        <button type="button" id="mHow" aria-expanded="false">How to play</button>
+        <button type="button" id="mGuide">Walkthrough guide (5 steps)</button>
+        <button type="button" id="mHow" aria-expanded="false">Quick controls</button>
         <div id="howText" hidden>
           <p><b>Move</b> with the left stick, or W A S D. <b>Look</b> by dragging, or with the mouse.</p>
           <p><b>Jump</b> onto the answer you believe and stay on it. A word that holds will lift you. One that does not will give way.</p>
@@ -171,9 +207,10 @@
   <!-- ═════════ End summary ═════════ -->
   <div id="summary" class="overlay" hidden>
     <div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="sumTitle">
-      <div class="sum-banner"><img src="assets/scenes/scene-9.jpg" alt="East of Eden and the morning star of promise"></div>
+      <div class="sum-banner"><img src="assets/scenes/scene-9.jpg?v=20261228-4" alt="East of Eden and the morning star of promise"></div>
       <p class="eyebrow">Genesis 1 to 3</p>
       <h2 id="sumTitle">The path you took</h2>
+      <div id="sumStats" class="sum-stats"></div>
       <div id="sumMeter"></div>
       <p id="sumLine" class="lead"></p>
       <div id="sumPlayers"></div>
@@ -188,9 +225,47 @@
     </div>
   </div>
 
+  <!-- ═════════ Multi-step Walkthrough Guide Wizard ═════════ -->
+  <div id="guide" class="overlay" hidden>
+    <section class="sheet guide-sheet" role="dialog" aria-modal="true" aria-labelledby="gTitle">
+      <div class="guide-hero">
+        <img id="gArt" alt="">
+        <button id="gClose" class="guide-x" type="button" aria-label="Close walkthrough guide">×</button>
+        <div class="guide-hero-copy">
+          <p id="gEyebrow" class="eyebrow"></p>
+          <h2 id="gTitle"></h2>
+        </div>
+        <div class="guide-bar"><div id="gProgress"></div></div>
+      </div>
+      <div class="guide-body">
+        <p id="gLead" class="guide-lead"></p>
+        <div id="gBody"></div>
+      </div>
+      <footer class="guide-foot">
+        <button id="gBack" class="guide-btn" type="button">← Back</button>
+        <button id="gSkip" class="guide-skip" type="button">Skip</button>
+        <div id="gDots" class="g-dots" aria-label="Guide steps"></div>
+        <button id="gNext" class="primary guide-next" type="button">Next →</button>
+      </footer>
+    </section>
+  </div>
+
   <!-- ═════════ Title screen ═════════ -->
   <div id="lobby" class="overlay">
+    <div id="welcomeBanner" class="welcome-banner" role="region" aria-label="First-time walkthrough" hidden>
+      <img id="wbImg" class="wb-img" alt="">
+      <div class="wb-text">
+        <strong>New here? Learn how to play</strong>
+        <span>5 short visual steps for mobile &amp; desktop</span>
+      </div>
+      <div class="wb-actions">
+        <button id="wbStart" class="primary wb-cta" type="button">Start Guide</button>
+        <button id="wbClose" class="wb-x" type="button" aria-label="Dismiss welcome banner">×</button>
+      </div>
+    </div>
     <div class="lobby-tools">
+      <button id="btnTextLobby" class="pill text-btn" type="button" aria-label="Increase text size" title="Increase text size (A+)">A+ Text</button>
+      <button id="btnGuideLobby" class="pill" type="button" title="Open 5-step walkthrough guide">How to play</button>
       <button id="btnPeek" class="pill" type="button" aria-pressed="false" title="Inspect the 3D scene behind the title screen">Preview 3D</button>
       <claude-share></claude-share>
     </div>
@@ -239,6 +314,6 @@
     if (!window.trustPath) document.getElementById("lobbyMsg").textContent = "Still loading. If nothing happens, check your connection and open the page again.";
   }, 9000);
 </script>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js?v=20261228-4"></script>
 </body>
 </html>

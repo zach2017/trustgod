@@ -30,9 +30,14 @@ export const CONFIG = {
     waterY: -7.5,
   },
   station: { dwell: 0.6 },   // seconds you must stand on a platform to choose it
+  timer: { seconds: 30 },    // countdown window per station for speed-bonus points
   shoot: { cooldown: 0.28, range: 70, assistDeg: 6.5, tapAssistDeg: 8, boltSpeed: 75 },
   net: { sendHz: 12 },
 };
 
 /** One colour per answer letter. They say nothing about which is right. */
 export const LETTER_COLORS = ["#63c7ee", "#ffa25e", "#c5a8ff", "#8be0a4"];
+
+/** Bump this tag whenever images, textures or shaders change to bypass browser cache. */
+export const ASSET_VERSION = "20261228-4";
+export const assetUrl = (path) => (path ? `${path}${path.includes("?") ? "&" : "?"}v=${ASSET_VERSION}` : "");

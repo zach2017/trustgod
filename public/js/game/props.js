@@ -161,26 +161,29 @@ export function shade(hex, dl, ds = 0) { return col.set(hex).offsetHSL(0, ds, dl
 export function island(r, topMat, sideMat, rand) {
   const g = new THREE.Group();
   const SEG = 36;
-  const RINGS = 4;
-  const depth = Math.max(3.8, r * 0.42);
+  const RINGS = 7;
+  const depth = Math.max(4.6, r * 0.56);
 
-  // Sculpted cliff underside (open-ended tapered cylinder with layered craggy rock rings)
-  const cliffGeo = new THREE.CylinderGeometry(r * 0.99, r * 0.36, depth, SEG, RINGS, true);
+  // Single continuous sculpted tapered cliff underside (layered rock strata, zero UV seams/bullseyes)
+  const cliffGeo = new THREE.CylinderGeometry(r * 0.995, r * 0.14, depth, SEG, RINGS, false);
   const cp = cliffGeo.attributes.position;
-  const radNoise = Array.from({ length: SEG }, () => 0.90 + rand() * 0.18);
-  const ringBulge = [1.0, 1.03, 0.94, 0.86, 0.62];
+  const radNoise = Array.from({ length: SEG }, () => 0.90 + rand() * 0.20);
+  const lobePhase = rand() * 6.28;
   for (let i = 0; i < cp.count; i++) {
     const y = cp.getY(i);
     const t = clamp01((depth * 0.5 - y) / depth); // 0 at top lip -> 1 at bottom tip
     if (t < 0.04) continue; // keep top rim cleanly circular
     const a = (Math.atan2(cp.getZ(i), cp.getX(i)) + Math.PI * 2) % (Math.PI * 2);
     const s = Math.round(a / ((Math.PI * 2) / SEG)) % SEG;
-    const ri = Math.min(RINGS, Math.round(t * RINGS));
-    const crag = 1 + Math.sin(a * 5 + t * 8) * 0.07 * t + (radNoise[s] - 1) * t;
-    const scale = ringBulge[ri] * crag;
+    // Natural stepped limestone/basalt strata profile tapering smoothly into a craggy root
+    const strata = 1.0 + Math.sin(t * Math.PI * 5.0) * 0.045 * (1 - t * 0.4);
+    const lobes = 1.0 + Math.sin(a * 5 + lobePhase + t * 2.2) * 0.09 * Math.sin(t * Math.PI);
+    const rough = 1.0 + (radNoise[s] - 1.0) * t * 0.85;
+    const taper = t > 0.78 ? 1.0 - (t - 0.78) * 1.4 : 1.0;
+    const scale = Math.max(0.2, strata * lobes * rough * taper);
     cp.setX(i, cp.getX(i) * scale);
     cp.setZ(i, cp.getZ(i) * scale);
-    if (t > 0.85) cp.setY(i, y - (radNoise[s] - 0.85) * 2.2);
+    if (t > 0.88) cp.setY(i, y - (radNoise[s] - 0.85) * 1.4);
   }
   cliffGeo.computeVertexNormals();
   cliffGeo.userData.own = true;
@@ -189,14 +192,6 @@ export function island(r, topMat, sideMat, rand) {
   cliff.castShadow = true;
   cliff.receiveShadow = true;
   g.add(cliff);
-
-  // Underside organic rounded craggy rock base (no sharp artificial spikes)
-  const capGeo = new THREE.SphereGeometry(r * 0.56, 18, 10, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5);
-  capGeo.scale(1, 0.72, 1);
-  capGeo.userData.own = true;
-  const cap = new THREE.Mesh(capGeo, sideMat);
-  cap.position.y = -depth * 0.82;
-  g.add(cap);
 
   // Flat walkable top disc with clean planar world-proportional UVs
   const topGeo = new THREE.CircleGeometry(r, SEG);
@@ -212,35 +207,24 @@ export function island(r, topMat, sideMat, rand) {
   g.add(top);
 
   // Soft beveled earthen/turf lip bridging top surface seamlessly into cliff rock
-  const lipGeo = new THREE.CylinderGeometry(r * 1.005, r * 0.992, 0.28, SEG, 1, true);
+  const lipGeo = new THREE.CylinderGeometry(r * 1.005, r * 0.994, 0.30, SEG, 1, true);
   lipGeo.userData.own = true;
   const lip = new THREE.Mesh(lipGeo, topMat);
-  lip.position.y = -0.14;
+  lip.position.y = -0.15;
   lip.receiveShadow = true;
   g.add(lip);
 
-  // Sculpted natural rock outcrops clustered gently along the underside cliff
-  const cragCount = r > 7 ? 7 : 3;
-  for (let i = 0; i < cragCount; i++) {
-    const a = (i / cragCount) * Math.PI * 2 + rand() * 0.5;
-    const d = r * (0.34 + rand() * 0.34);
-    const s = r * (0.17 + rand() * 0.1);
-    const cr = part(G.ico(1), sideMat, s * 1.1, s * 1.35, s * 1.05, Math.cos(a) * d, -depth * 0.65 - s * 0.25, Math.sin(a) * d);
-    cr.rotation.set(rand() * 1.5, rand() * 6, rand() * 1.5);
-    g.add(cr);
-  }
-
   // Subtle natural rim stones around the outer edge (non-obstructing)
   if (r >= 8) {
-    const rimCount = Math.round(r * 0.9);
+    const rimCount = Math.round(r * 0.85);
     for (let i = 0; i < rimCount; i++) {
       const a = (i / rimCount) * Math.PI * 2 + rand() * 0.25;
       // Keep north (0°) and south (180°) path entries completely clear
       const deg = ((a * 180) / Math.PI + 360) % 360;
       if (deg < 35 || deg > 325 || (deg > 155 && deg < 205)) continue;
-      const s = rand.range(0.28, 0.62);
-      const st = part(G.ico(1), sideMat, s * 1.3, s * 0.55, s, Math.sin(a) * (r - 0.35), -0.05, -Math.cos(a) * (r - 0.35));
-      st.rotation.set(rand() * 1.5, rand() * 6, rand() * 1.5);
+      const s = rand.range(0.28, 0.55);
+      const st = part(G.ico(2), sideMat, s * 1.3, s * 0.5, s, Math.sin(a) * (r - 0.38), -0.05, -Math.cos(a) * (r - 0.38));
+      st.rotation.set(rand.range(-0.25, 0.25), rand() * 6, rand.range(-0.25, 0.25));
       st.receiveShadow = true;
       g.add(st);
     }

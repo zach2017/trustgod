@@ -7,6 +7,7 @@
 // soil, foliage and carved stone all catch directional sunlight realistically.
 // ─────────────────────────────────────────────────────────────────────────────
 import * as THREE from "../lib/three.js";
+import { assetUrl } from "../config.js";
 
 const TEX_FILES = {
   grass:     { url: "assets/textures/grass_eden.jpg",        repeat: 4, bump: 1.6, roughBase: 0.88, roughVar: 0.14 },
@@ -107,7 +108,7 @@ export function getSurface(name, repeat) {
     normalMap.anisotropy = maxAniso;
     normalMap.repeat.set(spec.repeat, spec.repeat);
 
-    const map = loader.load(spec.url, (tex) => {
+    const map = loader.load(assetUrl(spec.url), (tex) => {
       if (tex.image) {
         try {
           populateNormalFromImage(nCanvas, tex.image, spec.bump);
@@ -171,7 +172,7 @@ export function getSkyTexture(key, onReady) {
   let rec = skyCache.get(key);
   if (!rec) {
     const listeners = [];
-    const tex = loader.load(spec.url, (loaded) => {
+    const tex = loader.load(assetUrl(spec.url), (loaded) => {
       loaded.colorSpace = THREE.SRGBColorSpace;
       loaded.mapping = THREE.EquirectangularReflectionMapping;
       loaded.wrapS = THREE.MirroredRepeatWrapping;

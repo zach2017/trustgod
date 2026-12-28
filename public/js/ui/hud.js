@@ -7,7 +7,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { SCENES, ROWS, LETTERS, CLOSING_VERSE, sceneById } from "../content/scenes.js";
 import { verse, TRANSLATION } from "../content/verses.js";
-import { LETTER_COLORS } from "../config.js";
+import { LETTER_COLORS, assetUrl } from "../config.js";
 import { MODES, PLAYER_COLORS, sceneComplete, versesFound, totalVerses } from "../shared/rules.js";
 
 const $ = (id) => document.getElementById(id);
@@ -44,11 +44,16 @@ export class Hud {
     $("mSound").addEventListener("click", () => this.on.sound?.());
     $("mSlower").addEventListener("click", () => this.on.speed?.(-1));
     $("mFaster").addEventListener("click", () => this.on.speed?.(1));
+    $("mTextSmaller")?.addEventListener("click", () => this.on.textScale?.(-1));
+    $("mTextLarger")?.addEventListener("click", () => this.on.textScale?.(1));
     $("mRestart").addEventListener("click", () => { $("confirmRestart").hidden = false; });
     $("mRestartNo").addEventListener("click", () => { $("confirmRestart").hidden = true; });
     $("mRestartYes").addEventListener("click", () => { $("confirmRestart").hidden = true; this.close(); this.on.restart?.(); });
     $("mLeave").addEventListener("click", () => { this.close(); this.on.leave?.(); });
     $("mSummary").addEventListener("click", () => { this.close(); this.on.summary?.(); });
+    $("mGuide")?.addEventListener("click", () => { this.on.guide?.(); });
+    $("coachGuide")?.addEventListener("click", () => { this.on.guide?.(); });
+    $("coachHide")?.addEventListener("click", () => { this.coachHidden = true; $("coach").hidden = true; });
     $("sumAgain").addEventListener("click", () => { this.close(); this.on.restart?.(); });
   }
 
@@ -64,7 +69,9 @@ export class Hud {
    */
   freeBand(touch) {
     const h = window.innerHeight;
-    let top = Math.max($("top").getBoundingClientRect().bottom, $("trust").getBoundingClientRect().bottom);
+    const statusEl = $("statusRow") || $("trust");
+    let top = Math.max($("top").getBoundingClientRect().bottom, statusEl.getBoundingClientRect().bottom);
+    if ($("coach") && !$("coach").hidden && h > 480) top = Math.max(top, $("coach").getBoundingClientRect().bottom);
     if (!$("caption").hidden && h > 480) top = Math.max(top, $("caption").getBoundingClientRect().bottom);
     let bottom = h;
     if ($("hud").hidden) return { top: 0, bottom: h, h };
@@ -82,7 +89,7 @@ export class Hud {
     $("sceneRef").textContent = `${def.sub} · ${def.ref}`;
     const thumb = $("sceneThumb");
     if (thumb && def.image) {
-      thumb.src = def.image;
+      thumb.src = assetUrl(def.image);
       thumb.alt = def.title;
       thumb.hidden = false;
     }
@@ -92,7 +99,7 @@ export class Hud {
   sceneCard(def) {
     const c = $("sceneCard");
     const art = $("scArt");
-    if (art && def.image) { art.src = def.image; art.alt = def.title; }
+    if (art && def.image) { art.src = assetUrl(def.image); art.alt = def.title; }
     $("scNo").textContent = `Scene ${def.id} of ${SCENES.length} · ${def.sub}`;
     $("scTitle").textContent = def.title;
     $("scRef").textContent = def.ref;
@@ -122,6 +129,31 @@ export class Hud {
 
   setVerses(n) { $("verseCount").textContent = `${n}/${totalVerses()}`; }
 
+  setScore(pts) {
+    const out = $("scoreVal"), pill = $("scorePill");
+    if (!out || !pill) return;
+    const prev = Number(out.dataset.v || 0);
+    out.textContent = `${pts} pts`;
+    out.dataset.v = String(pts);
+    if (pts > prev) {
+      pill.classList.remove("pop");
+      void pill.offsetWidth;
+      pill.classList.add("pop");
+    }
+  }
+
+  setTimer(secondsLeft, maxSeconds, active) {
+    const pill = $("timerPill"), out = $("timerVal");
+    if (!pill || !out) return;
+    if (!active) { pill.hidden = true; return; }
+    pill.hidden = false;
+    const s = Math.max(0, Math.ceil(secondsLeft));
+    const m = Math.floor(s / 60), rem = s % 60;
+    out.textContent = `${m}:${String(rem).padStart(2, "0")}`;
+    pill.classList.toggle("urgent", s > 0 && s <= 8);
+    pill.classList.toggle("done", s === 0);
+  }
+
   /** Who is in the room. Hidden when playing alone. */
   setPlayers(roster, meId, mode) {
     const box = $("players");
@@ -132,7 +164,7 @@ export class Hud {
       const dot = el("span", "dot");
       dot.style.background = colorOf(p.color);
       chip.append(dot, el("span", null, p.id === meId ? "You" : p.name));
-      chip.append(el("b", null, mode === "versus" ? signed(p.trust) : "· " + p.scene));
+      chip.append(el("b", null, mode === "versus" ? `${signed(p.trust)} · ${p.score || 0}p` : "· " + p.scene));
       box.append(chip);
     }
   }
@@ -204,6 +236,24 @@ export class Hud {
     h.hidden = !text;
   }
 
+  /** Update the interactive 4-step Scene 1 skill walkthrough bar (pass null to hide). */
+  setCoach(step) {
+    const box = $("coach");
+    if (!box) return;
+    if (!step || this.coachHidden) { box.hidden = true; return; }
+    box.hidden = false;
+    const ids = ["csMove", "csJump", "csOrb", "csPick"];
+    ids.forEach((id, i) => {
+      const li = $(id);
+      if (!li) return;
+      const done = i + 1 < step;
+      const active = i + 1 === step;
+      li.classList.toggle("done", done);
+      li.classList.toggle("active", active);
+      li.querySelector("i").textContent = done ? "✓" : String(i + 1);
+    });
+  }
+
   toast(text, kind = "") {
     const box = $("toasts");
     const t = el("div", "toast " + kind, text);
@@ -235,7 +285,7 @@ export class Hud {
     const art = $("cardArt");
     const sc = d.sceneId ? sceneById(d.sceneId) : null;
     if (banner && art && sc?.image) {
-      art.src = sc.image;
+      art.src = assetUrl(sc.image);
       art.alt = sc.title;
       banner.hidden = false;
     } else if (banner) {
@@ -301,7 +351,7 @@ export class Hud {
         const b = el("button", "cell" + (s.id === current ? " here" : "") + (done ? " done" : ""));
         b.type = "button";
         b.disabled = !open;
-        if (s.image) b.style.backgroundImage = `url("${s.image}")`;
+        if (s.image) b.style.backgroundImage = `url("${assetUrl(s.image)}")`;
         b.append(el("span", "n", String(s.id)), el("span", "t", s.title),
           el("span", "s", s.id === current ? "You are here" : done ? "Done" : open ? "Open" : "Locked"));
         const who = el("span", "who");
@@ -341,10 +391,11 @@ export class Hud {
     this.open("journal");
   }
 
-  openMenu({ sound, speed, mode, code, players, finished }) {
+  openMenu({ sound, speed, textPct, mode, code, players, finished }) {
     $("mSound").textContent = sound ? "Sound: on" : "Sound: off";
     $("mSound").setAttribute("aria-pressed", String(sound));
     $("mSpeed").textContent = String(speed);
+    if ($("mTextScale")) $("mTextScale").textContent = `${textPct || 115}%`;
     $("confirmRestart").hidden = true;
     const online = mode !== "solo";
     $("roomInfo").textContent = online ? `Room ${code} · ${MODES[mode].name} · ${players} playing` : "Walking alone. Your place is saved on this device.";
@@ -364,6 +415,20 @@ export class Hud {
     track.append(mark);
     meter.append(el("span", null, "Self"), track, el("span", null, "God"), el("b", null, signed(t)));
     $("sumTitle").textContent = data.mode === "coop" ? "The path your group took" : "The path you took";
+    const stats = $("sumStats");
+    if (stats) {
+      stats.replaceChildren();
+      const mk = (label, val) => {
+        const d = el("div", "sum-stat");
+        d.append(el("span", null, label), el("strong", null, val));
+        return d;
+      };
+      stats.append(
+        mk("Total Score", `${data.score || 0} pts`),
+        mk("Timed Bonuses", String(data.timedHits || 0)),
+        mk("Verses Opened", `${data.found}/${totalVerses()}`),
+      );
+    }
     $("sumLine").textContent =
       t >= 75 ? "You stood on God’s word nearly every time."
       : t >= 25 ? "You leaned toward God’s word, with some steps of your own."
@@ -377,7 +442,7 @@ export class Hud {
         const row = el("div"), dot = el("i");
         dot.style.background = colorOf(p.color);
         row.append(dot, el("span", null, p.name + (p.finished ? "" : " (still walking)")));
-        if (data.mode === "versus") row.append(el("b", null, signed(p.trust)));
+        if (data.mode === "versus") row.append(el("b", null, `${signed(p.trust)} · ${p.score || 0} pts`));
         players.append(row);
       }
     }
@@ -385,10 +450,14 @@ export class Hud {
     path.replaceChildren();
     for (const step of data.path) {
       const li = el("li", step.correct ? "god" : "selfish");
+      const sc = sceneById(step.sceneId);
+      const img = document.createElement("img");
+      img.className = "thumb";
+      if (sc?.image) { img.src = assetUrl(sc.image); img.alt = sc.title; }
       const body = el("div");
       body.append(el("div", "q", `${step.sceneId} · ${step.prompt}`),
         el("div", "a", step.choice + (data.mode === "coop" && step.name ? ` (${step.name})` : "")));
-      li.append(el("span", "tag", step.correct ? "✓" : "×"), body);
+      li.append(img, el("span", "tag", step.correct ? "✓" : "×"), body);
       path.append(li);
     }
     $("sumVerses").textContent = `Verses opened: ${data.found} of ${totalVerses()}.`;
