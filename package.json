@@ -1,0 +1,24 @@
+{
+  "name": "trust-path",
+  "version": "1.0.0",
+  "description": "The Trust Path: Genesis to the Fall. A 3x3 Three.js multiplayer Bible game.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "verses": "node tools/build-verses.mjs --corpus data/eng-engwebu.txt --vref data/vref.txt",
+    "test": "node tools/test-rules.mjs",
+    "hosted": "node tools/make-hosted.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "private": true,
+  "dependencies": {
+    "express": "^5.1.0",
+    "socket.io": "^4.8.1"
+  },
+  "devDependencies": {
+    "three": "0.170.0"
+  }
+}
