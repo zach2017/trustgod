@@ -90,6 +90,25 @@ export function buildLevel(def, theme, root, world, rand) {
   addStone(-0.4, 0.45, south + 2.3, 1.35);
   if (theme.movingStone) mid.sway = 1.5; // this stone drifts from side to side
 
+  // ── Easy Mode walkable entry bridge (arrival pad → Terrace 0) ──
+  const padNorth = pad.z - pad.r + 0.35;
+  const t0South = T0.z + T0.r - 0.35;
+  const bridgeLen = padNorth - t0South;
+  const bridgeZ = (padNorth + t0South) / 2;
+  const entryBridge = new THREE.Group();
+  const bridgeStone = mat(0xe8d9b8, { surface: "stone", repeat: [1, 3], roughness: 0.62, metalness: 0.12, emissive: 0xffe4a0, emissiveIntensity: 0.16 });
+  const railGold = mat(0xffe096, { roughness: 0.28, metalness: 0.72, emissive: 0xffc858, emissiveIntensity: 0.48 });
+  entryBridge.add(part(G.box(), bridgeStone, 2.7, 0.26, bridgeLen + 0.4, 0, -0.08, bridgeZ, true));
+  for (const sx of [-1.28, 1.28]) {
+    entryBridge.add(part(G.box(), railGold, 0.1, 0.12, bridgeLen + 0.3, sx, 0.1, bridgeZ));
+  }
+  entryBridge.visible = false;
+  root.add(entryBridge);
+  const entryBridgeCol = world.add(new Collider({
+    kind: "box", x: 0, z: bridgeZ, hx: 1.4, hz: bridgeLen / 2 + 0.45,
+    top: 0.06, bottom: -0.4, enabled: false,
+  }));
+
   // ── where each question's platforms, stairs and orbs go ──
   const stations = [];
   for (let k = 0; k < count; k++) {
@@ -97,6 +116,9 @@ export function buildLevel(def, theme, root, world, rand) {
     const ringOut = a.r + L.edgeGap + L.platformRadius;
     const ringIn = b.r + 0.15 + L.platformRadius;
     const platforms = SPREAD[def.stations[k].choices.length].map((deg) => ({
+      deg,
+      bridgeFrom: polar(a, deg, a.r - 0.35, 0),
+      bridgeTo: polar(a, deg, ringOut - L.platformRadius * 0.7, L.platformLift),
       rest: polar(a, deg, ringOut, L.platformLift),
       dock: polar(b, 180 - deg * 0.7, ringIn),
     }));
@@ -126,6 +148,11 @@ export function buildLevel(def, theme, root, world, rand) {
       if (k == null || k < 0) return { x: 0, y: 0, z: pad.z - 0.6 };
       const t = terraces[Math.min(k, count)];
       return polar(t, 180, t.r * 0.5);
+    },
+    /** Toggle Easy Mode walkable entry bridge on or off. */
+    setEasyMode(on) {
+      entryBridge.visible = !!on;
+      entryBridgeCol.enabled = !!on;
     },
     update(t) {
       for (const s of stones) {

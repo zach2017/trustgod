@@ -58,6 +58,8 @@ export class Game {
     this.playing = false;     // false while the title screen is up
     this.busy = false;        // true during a scene change
     this.lookSpeed = 3;       // 1..5, from the menu
+    this.easyMode = false;    // Easy Mode walkable bridges to terraces & answer pods
+    this.textScale = 1.15;    // 3D orb/sign font scale synchronized with A+ / A−
     this.sceneId = 0;
     this.onSceneChange = null;
 
@@ -139,6 +141,12 @@ export class Game {
     const ro = () => this.resize();
     window.addEventListener("resize", ro);
     if (window.ResizeObserver) new ResizeObserver(ro).observe(canvas);
+    // Allow mouse wheel zoom for wider full-3D viewing while shooting
+    canvas.addEventListener("wheel", (e) => {
+      if (!this.playing || hud.blocking) return;
+      e.preventDefault();
+      this.rig.adjustZoom(e.deltaY > 0 ? 0.12 : -0.12);
+    }, { passive: false });
     this.resize();
 
     if (!manual) {
@@ -179,6 +187,18 @@ export class Game {
     this.buildScene(clamp(id || 1, 1, this.progress.maxScene));
     this.onRoster(this.session.roster);
     this.intro();
+  }
+
+  setEasyMode(on) {
+    this.easyMode = !!on;
+    this.level?.setEasyMode(this.easyMode);
+    if (this.stations) for (const s of this.stations) s.setEasyMode(this.easyMode);
+  }
+
+  setTextScale(scale) {
+    this.textScale = scale;
+    this.bots?.setTextScale(scale);
+    if (this.stations) for (const s of this.stations) s.setTextScale(scale);
   }
 
   setAvatar() {
@@ -230,7 +250,13 @@ export class Game {
     env.build(this.toolbox(rand));
 
     // Bring the scene in line with what has already happened here.
-    for (const s of this.stations) s.sync(this.progress, true);
+    this.level.setEasyMode(this.easyMode && !backdrop);
+    for (const s of this.stations) {
+      s.setTextScale(this.textScale);
+      s.setEasyMode(this.easyMode && !backdrop);
+      s.sync(this.progress, true);
+    }
+    this.bots.setTextScale(this.textScale);
     this.bots.sync(this.progress, true);
     for (const s of this.stations) {
       if (s.resolved) { this.fire("reach" + s.index, true); this.fire("resolve" + s.index, true); }
@@ -762,6 +788,14 @@ export class Game {
   openMap() {
     this.hud.openMap({
       progress: this.progress, roster: this.session.roster, current: this.sceneId, meId: this.session.me.id,
+      canUnlockAll: this.session.mode === "solo" && this.progress.maxScene < LAST_SCENE,
+      onUnlockAll: () => {
+        if (this.session.mode !== "solo") return;
+        this.progress.maxScene = LAST_SCENE;
+        this.session.changed({ type: "unlock" });
+        this.openMap();
+        this.hud.toast("All 9 scenes unlocked to explore!");
+      },
       onGo: (id) => this.travel(id),
     });
   }

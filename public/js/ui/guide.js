@@ -38,7 +38,7 @@ const SLIDES = [
       <ol class="g-steps">
         <li><b>1</b><span>Stand still on a platform for a moment while its white ring fills.</span></li>
         <li><b>2</b><span><strong>A word that holds</strong> rises and carries you up to the next terrace.</span></li>
-        <li><b>3</b><span><strong>A word that fails</strong> gives way beneath you—you’ll respawn safely to try again.</span></li>
+        <li><b>3</b><span><strong>Prefer not to jump?</strong> Turn on <strong>Bridges (Easy mode)</strong> to walk straight onto any pod!</span></li>
       </ol>
     `,
   },
@@ -75,7 +75,7 @@ const SLIDES = [
       <ul class="g-list">
         <li><b>Solo:</b> Progress saves automatically on this device.</li>
         <li><b>Multiplayer:</b> Tap <em>Walk together</em> and share one Room Code for <strong>Together (Co-op)</strong> or <strong>Friendly Race</strong> + live chat.</li>
-        <li><b>Quick Bar:</b> Open the <strong>3×3 Map</strong> (M), <strong>Verses</strong> (J), or this <strong>Guide (?)</strong> anytime.</li>
+        <li><b>Quick Bar:</b> Use <strong>Map</strong> (M) to explore all 9 scenes, <strong>3D View</strong> (V) for full-screen shooting, <strong>Bridges</strong> (B) for Easy mode, and <strong>A+</strong> to enlarge text &amp; orb labels.</li>
       </ul>
     `,
   },

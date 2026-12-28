@@ -8,6 +8,7 @@ export class CameraRig {
     this.yaw = 0;             // 0 looks north (toward -z)
     this.pitch = cfg.pitch;   // positive looks down
     this.dist = cfg.dist;
+    this.zoom = 1;            // user zoom multiplier (mouse wheel / wide 3D view)
     this.distScale = 1;       // tall phone screens stand a little further back
     this.blockers = [];       // spheres the camera should not sit behind: { x, y, z, r }
     this.focusY = null;
@@ -20,7 +21,12 @@ export class CameraRig {
     this.pitch = clamp(this.pitch + dy * sens, this.cfg.minPitch, this.cfg.maxPitch);
   }
 
-  reset(yaw) { this.yaw = yaw; this.pitch = this.cfg.pitch; this.focusY = null; this.dist = this.cfg.dist * this.distScale; }
+  /** Adjust zoom distance so players can see more of the full 3D scene while shooting. */
+  adjustZoom(delta) {
+    this.zoom = clamp(this.zoom + delta, 0.78, 1.75);
+  }
+
+  reset(yaw) { this.yaw = yaw; this.pitch = this.cfg.pitch; this.focusY = null; this.dist = this.cfg.dist * this.distScale * this.zoom; }
 
   /** Follow the player's feet at (px, py, pz). */
   update(dt, px, py, pz) {
@@ -30,7 +36,7 @@ export class CameraRig {
     const d = this.dir;
     d.x = -Math.sin(this.yaw) * cp; d.y = -sp; d.z = -Math.cos(this.yaw) * cp;
     // If a tree top sits between the player and the camera, come in closer.
-    let reach = this.cfg.dist * this.distScale;
+    let reach = this.cfg.dist * this.distScale * this.zoom;
     for (const b of this.blockers) {
       const ox = px - b.x, oy = this.focusY - b.y, oz = pz - b.z;
       const c = ox * ox + oy * oy + oz * oz - b.r * b.r;

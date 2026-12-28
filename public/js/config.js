@@ -16,8 +16,8 @@ export const CONFIG = {
     edge: 0.2,         // how far past an edge you can stand
   },
   camera: {
-    dist: 7.6, height: 2.25, pitch: 0.2,
-    minPitch: -0.6, maxPitch: 1.2,
+    dist: 8.6, height: 2.35, pitch: 0.16,
+    minPitch: -0.65, maxPitch: 1.2,
     mouseSens: 0.0024, touchSens: 0.0056,
   },
   layout: {
@@ -39,5 +39,5 @@ export const CONFIG = {
 export const LETTER_COLORS = ["#63c7ee", "#ffa25e", "#c5a8ff", "#8be0a4"];
 
 /** Bump this tag whenever images, textures or shaders change to bypass browser cache. */
-export const ASSET_VERSION = "20261228-4";
+export const ASSET_VERSION = "20261228-5";
 export const assetUrl = (path) => (path ? `${path}${path.includes("?") ? "&" : "?"}v=${ASSET_VERSION}` : "");

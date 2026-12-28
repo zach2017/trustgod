@@ -43,22 +43,43 @@ async function start(carried) {
 
   // `carried` is state handed over when the page is refreshed with a new version.
   let save = (carried && carried.progress ? carried : null) || loadSave();
-  const TEXT_SCALES = [0.98, 1.06, 1.15, 1.26, 1.38];
+  const TEXT_SCALES = [0.98, 1.06, 1.15, 1.28, 1.42];
   const initialScaleIdx = Number.isInteger(save?.textIdx) ? Math.max(0, Math.min(TEXT_SCALES.length - 1, save.textIdx)) : 2;
-  let prefs = { sound: save?.sound !== false, speed: save?.speed || 3, textIdx: initialScaleIdx };
+  let prefs = { sound: save?.sound !== false, easy: !!save?.easy, full3d: false, speed: save?.speed || 3, textIdx: initialScaleIdx };
+  let game;
   const applyTextScale = (announce = false) => {
     const scale = TEXT_SCALES[prefs.textIdx];
     const pct = Math.round(scale * 100);
     document.documentElement.style.setProperty("--text-scale", String(scale));
+    game?.setTextScale(scale);
     if ($("btnTextSize")) $("btnTextSize").textContent = prefs.textIdx === TEXT_SCALES.length - 1 ? "A↺" : "A+";
     if ($("btnTextLobby")) $("btnTextLobby").textContent = `A+ ${pct}%`;
-    if (announce && game?.playing) hud.toast(`Text size: ${pct}%`);
+    if (announce && game?.playing) hud.toast(`Text & orb labels: ${pct}%`);
+  };
+  const applyEasyMode = (announce = false) => {
+    game?.setEasyMode(prefs.easy);
+    if ($("chkEasy")) $("chkEasy").checked = prefs.easy;
+    if ($("btnEasy")) {
+      $("btnEasy").setAttribute("aria-pressed", String(prefs.easy));
+      $("btnEasy").textContent = prefs.easy ? "Bridges: On" : "Bridges";
+    }
+    if (announce && game?.playing) hud.toast(prefs.easy ? "Easy Mode: Walkable bridges ON" : "Bridges OFF (Jump mode)");
+  };
+  const applyFull3D = (announce = false) => {
+    document.body.classList.toggle("full3d", prefs.full3d);
+    if ($("btnFull3D")) {
+      $("btnFull3D").setAttribute("aria-pressed", String(prefs.full3d));
+      $("btnFull3D").textContent = prefs.full3d ? "Full 3D: On" : "3D View";
+    }
+    if (game) {
+      game.rig.zoom = prefs.full3d ? 1.24 : 1.0;
+    }
+    if (announce && game?.playing) hud.toast(prefs.full3d ? "Full 3D Shooting View ON (scroll to zoom)" : "Standard HUD view");
   };
   applyTextScale(false);
   audio.setOn(prefs.sound);
 
   session.startSolo(save?.name || "Traveler", save?.progress);
-  let game;
   try {
     game = new Game({ canvas: $("view"), hud, input, audio, session, manual: TEST });
   } catch (err) {
@@ -68,18 +89,22 @@ async function start(carried) {
     return;
   }
   game.lookSpeed = prefs.speed;
+  applyTextScale(false);
+  applyEasyMode(false);
   const paramScene = Number(params.get("scene"));
   const initialBackdrop = (paramScene >= 1 && paramScene <= 9) ? paramScene : (save?.scene || 4);
+  let chosenScene = (paramScene >= 1 && paramScene <= 9) ? paramScene : (save?.scene || 1);
+  let pickedManually = paramScene >= 1 && paramScene <= 9;
   game.showBackdrop(initialBackdrop);
   window.trustPath = { game, session, hud, input, audio, guide }; // handy in the browser console
 
   const persist = () => {
-    const base = { name: session.me.name, sound: prefs.sound, speed: prefs.speed, textIdx: prefs.textIdx };
+    const base = { name: session.me.name, sound: prefs.sound, easy: prefs.easy, speed: prefs.speed, textIdx: prefs.textIdx };
     if (session.mode === "solo") writeSave({ ...base, progress: session.progress, scene: game.sceneId });
     else writeSave({ ...(loadSave() || {}), ...base }); // keep the solo journey, update the name
   };
   const snapshot = () => ({
-    name: session.me.name, sound: prefs.sound, speed: prefs.speed, textIdx: prefs.textIdx, playing: game.playing && session.mode === "solo",
+    name: session.me.name, sound: prefs.sound, easy: prefs.easy, speed: prefs.speed, textIdx: prefs.textIdx, playing: game.playing && session.mode === "solo",
     progress: session.mode === "solo" ? session.progress : undefined, scene: game.sceneId,
   });
   window.claude?.hot?.snapshot?.(snapshot);
@@ -89,17 +114,29 @@ async function start(carried) {
   // ── title screen ──
   const grid = $("lobbyGrid");
   const lobbyTiles = [];
+  const updateSoloLabel = () => {
+    if (pickedManually) {
+      $("btnSolo").textContent = `Play Scene ${chosenScene}`;
+      if ($("lobbyPickHint")) $("lobbyPickHint").textContent = `Selected: Scene ${chosenScene} · ${SCENES[chosenScene - 1].title}`;
+    } else {
+      const started = save?.progress && Object.keys(save.progress.answers || {}).length > 0;
+      $("btnSolo").textContent = started ? "Continue alone" : "Walk alone";
+    }
+  };
   for (const s of SCENES) {
     const li = document.createElement("li"), b = document.createElement("b"), t = document.createElement("span");
     li.className = "r" + s.row + (s.id === initialBackdrop ? " active" : "");
     if (s.image) li.style.backgroundImage = `url("${assetUrl(s.image)}")`;
-    li.title = `Preview Scene ${s.id}: ${s.title}`;
+    li.title = `Preview & start Scene ${s.id}: ${s.title}`;
     b.textContent = String(s.id);
     t.textContent = s.title;
     li.append(b, t);
     li.addEventListener("click", () => {
       for (const el of lobbyTiles) el.classList.remove("active");
       li.classList.add("active");
+      chosenScene = s.id;
+      pickedManually = true;
+      updateSoloLabel();
       game.showBackdrop(s.id);
     });
     lobbyTiles.push(li);
@@ -162,6 +199,18 @@ async function start(carried) {
     applyTextScale(true);
     persist();
   };
+  const toggleEasy = () => {
+    prefs.easy = !prefs.easy;
+    applyEasyMode(true);
+    persist();
+  };
+  const toggleFull3D = () => {
+    prefs.full3d = !prefs.full3d;
+    applyFull3D(true);
+  };
+  $("chkEasy")?.addEventListener("change", () => { prefs.easy = $("chkEasy").checked; applyEasyMode(false); persist(); });
+  $("btnEasy")?.addEventListener("click", toggleEasy);
+  $("btnFull3D")?.addEventListener("click", toggleFull3D);
   $("btnTextSize")?.addEventListener("click", cycleTextSize);
   $("btnTextLobby")?.addEventListener("click", cycleTextSize);
   $("btnGuideLobby")?.addEventListener("click", () => guide.open(0));
@@ -170,14 +219,17 @@ async function start(carried) {
   if (params.get("guide") === "1") guide.open(0);
   else guide.maybeShowFirstTimeBanner();
 
-  $("btnSolo").textContent = "Walk alone";
+  updateSoloLabel();
   showResume();
+  if (pickedManually) updateSoloLabel();
   $("btnSolo").disabled = false; $("btnTogether").disabled = false; // the game is ready
   $("lobbyMsg").textContent = "";
 
   const enter = (sceneId) => {
     hud.close(); // the title screen
     game.begin(sceneId);
+    applyEasyMode(false);
+    applyTextScale(false);
     persist();
   };
 
@@ -186,7 +238,11 @@ async function start(carried) {
     audio.start();
     const p = session.room.players.get("me");
     p.name = session.me.name = nameNow();
-    enter(save?.scene || 1);
+    if (pickedManually && session.mode === "solo" && chosenScene > session.progress.maxScene) {
+      // Exploring a chosen scene directly unlocks all 9 scenes in solo mode so every cell is accessible
+      session.progress.maxScene = SCENES.length;
+    }
+    enter(pickedManually ? chosenScene : (save?.scene || 1));
   });
 
   $("btnTogether").addEventListener("click", () => {
@@ -228,12 +284,13 @@ async function start(carried) {
   $("btnMap").addEventListener("click", () => game.openMap());
   $("btnVerses").addEventListener("click", () => hud.openJournal(game.progress, session.mode !== "solo"));
   const openMenu = () => hud.openMenu({
-    sound: prefs.sound, speed: prefs.speed, textPct: Math.round(TEXT_SCALES[prefs.textIdx] * 100), mode: session.mode, code: session.code,
+    sound: prefs.sound, easy: prefs.easy, speed: prefs.speed, textPct: Math.round(TEXT_SCALES[prefs.textIdx] * 100), mode: session.mode, code: session.code,
     players: session.roster.length, finished: game.progress.finished,
   });
   $("btnMenu").addEventListener("click", openMenu);
 
   hud.on.sound = () => { prefs.sound = !prefs.sound; audio.setOn(prefs.sound); persist(); openMenu(); };
+  hud.on.easy = () => { prefs.easy = !prefs.easy; applyEasyMode(false); persist(); openMenu(); };
   hud.on.speed = (d) => { prefs.speed = Math.max(1, Math.min(5, prefs.speed + d)); game.lookSpeed = prefs.speed; persist(); openMenu(); };
   hud.on.textScale = (d) => {
     prefs.textIdx = Math.max(0, Math.min(TEXT_SCALES.length - 1, prefs.textIdx + d));
@@ -273,6 +330,8 @@ async function start(carried) {
     if (code === "KeyM") game.openMap();
     else if (code === "KeyJ") hud.openJournal(game.progress, session.mode !== "solo");
     else if (code === "KeyH") guide.open(0);
+    else if (code === "KeyV") toggleFull3D();
+    else if (code === "KeyB") toggleEasy();
     else if (code === "Escape" || code === "KeyP") openMenu();
     else if ((code === "KeyT" || code === "Enter") && session.online) chat(true);
   };

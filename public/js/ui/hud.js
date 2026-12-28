@@ -42,6 +42,7 @@ export class Hud {
       $("mHow").setAttribute("aria-expanded", String(open));
     });
     $("mSound").addEventListener("click", () => this.on.sound?.());
+    $("mEasy")?.addEventListener("click", () => this.on.easy?.());
     $("mSlower").addEventListener("click", () => this.on.speed?.(-1));
     $("mFaster").addEventListener("click", () => this.on.speed?.(1));
     $("mTextSmaller")?.addEventListener("click", () => this.on.textScale?.(-1));
@@ -338,7 +339,7 @@ export class Hud {
   }
 
   /** The 3×3 grid. `onGo(sceneId)` is called when an open scene is chosen. */
-  openMap({ progress, roster, current, meId, onGo }) {
+  openMap({ progress, roster, current, meId, onGo, canUnlockAll, onUnlockAll }) {
     const grid = $("mapGrid");
     grid.replaceChildren();
     for (const row of ROWS) {
@@ -369,6 +370,11 @@ export class Hud {
       r.append(h, cells);
       grid.append(r);
     }
+    const unlockBtn = $("mapUnlockAll");
+    if (unlockBtn) {
+      unlockBtn.hidden = !canUnlockAll;
+      unlockBtn.onclick = () => onUnlockAll?.();
+    }
     this.open("map");
   }
 
@@ -391,9 +397,13 @@ export class Hud {
     this.open("journal");
   }
 
-  openMenu({ sound, speed, textPct, mode, code, players, finished }) {
+  openMenu({ sound, easy, speed, textPct, mode, code, players, finished }) {
     $("mSound").textContent = sound ? "Sound: on" : "Sound: off";
     $("mSound").setAttribute("aria-pressed", String(sound));
+    if ($("mEasy")) {
+      $("mEasy").textContent = easy ? "Easy mode bridges: on" : "Easy mode bridges: off";
+      $("mEasy").setAttribute("aria-pressed", String(!!easy));
+    }
     $("mSpeed").textContent = String(speed);
     if ($("mTextScale")) $("mTextScale").textContent = `${textPct || 115}%`;
     $("confirmRestart").hidden = true;

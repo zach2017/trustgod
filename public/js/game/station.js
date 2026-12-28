@@ -29,13 +29,15 @@ export class Station {
     this.shown = false;     // platforms are out
     this.resolved = false;  // the right answer has been found
     this.applied = 0;       // how many recorded tries are already on screen
+    this.easyMode = false;  // Easy Mode walkable bridges to each answer pod
+    this.textScale = 1.15;
     this.platforms = def.choices.map((choice, i) => this.makePlatform(choice, i));
     this.stairs = geo.stairs.map((p) => this.makeStair(p));
   }
 
   makePlatform(choice, i) {
     const R = CONFIG.layout.platformRadius, color = LETTER_COLORS[i];
-    const { rest, dock } = this.geo.platforms[i];
+    const { rest, dock, bridgeFrom, bridgeTo } = this.geo.platforms[i];
     const group = new THREE.Group();
     const topMat = mat(color, {
       own: true, surface: "stone", repeat: 1, transparent: true,
@@ -62,15 +64,83 @@ export class Station {
     const halo = makeGlow(color, R * 3.8, 0.42);
     halo.position.y = -0.5;
     const sign = makeSign(LETTERS[i], choice.short, color);
+    const baseSignX = sign.scale.x, baseSignY = sign.scale.y;
+    sign.scale.set(baseSignX * this.textScale, baseSignY * this.textScale, 1);
     sign.position.y = 2.75;
     group.add(slab, rim, fill, halo, sign);
     group.position.set(rest.x, rest.y, rest.z);
     group.visible = false;
     this.ctx.root.add(group);
     const collider = this.ctx.world.add(new Collider({ x: rest.x, z: rest.z, r: R * 0.92, top: rest.y, bottom: rest.y - 0.54, enabled: false }));
-    const p = { isAnswer: true, station: this, choice, index: i, letter: LETTERS[i], color, group, fill, halo, sign, topMat, sideMat, rimMat, collider, rest, dock, state: "hidden", t: 0, sentAt: -9 };
+
+    // ── Easy Mode walkable ramp bridge from Terrace edge up onto this answer pod ──
+    const bridge = this.makePodBridge(bridgeFrom, bridgeTo, color);
+
+    const p = {
+      isAnswer: true, station: this, choice, index: i, letter: LETTERS[i], color,
+      group, fill, halo, sign, baseSignX, baseSignY, topMat, sideMat, rimMat,
+      collider, bridge, rest, dock, state: "hidden", t: 0, sentAt: -9,
+    };
     collider.owner = p;
     return p;
+  }
+
+  /** Build a sloped golden-stone walkway bridge + stepped colliders up to an answer pod. */
+  makePodBridge(from, to, color) {
+    const g = new THREE.Group();
+    const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+    const horiz = Math.hypot(dx, dz);
+    const len = Math.hypot(horiz, dy) + 0.5;
+    const midX = (from.x + to.x) / 2, midY = (from.y + to.y) / 2, midZ = (from.z + to.z) / 2;
+
+    const plankMat = mat(0xefe1bf, { surface: "stone", roughness: 0.55, metalness: 0.16, emissive: color, emissiveIntensity: 0.24 });
+    const railMat = mat(color, { roughness: 0.25, metalness: 0.62, emissive: color, emissiveIntensity: 0.58 });
+    const ramp = new THREE.Group();
+    ramp.position.set(midX, midY - 0.1, midZ);
+    ramp.rotation.order = "YXZ";
+    ramp.rotation.y = Math.atan2(-dx, -dz);
+    ramp.rotation.x = Math.atan2(dy, horiz);
+    ramp.add(part(G.box(), plankMat, 1.9, 0.2, len, 0, 0, 0, true));
+    for (const sx of [-0.92, 0.92]) ramp.add(part(G.box(), railMat, 0.08, 0.1, len, sx, 0.12, 0));
+    g.add(ramp);
+    g.visible = false;
+    this.ctx.root.add(g);
+
+    // 5 smooth overlapping step colliders (each step rises only ~0.26 < stepUp 0.5)
+    const colliders = [];
+    const steps = 5;
+    for (let s = 1; s <= steps; s++) {
+      const f = s / (steps + 1);
+      colliders.push(this.ctx.world.add(new Collider({
+        x: from.x + dx * f,
+        z: from.z + dz * f,
+        r: 1.08,
+        top: from.y + dy * f + 0.04,
+        bottom: from.y + dy * f - 0.5,
+        enabled: false,
+      })));
+    }
+    return { group: g, colliders };
+  }
+
+  syncBridge(p) {
+    const active = this.easyMode && p.state === "idle";
+    p.bridge.group.visible = active;
+    for (const c of p.bridge.colliders) c.enabled = active;
+  }
+
+  /** Toggle Easy Mode bridges for all pods in this station. */
+  setEasyMode(on) {
+    this.easyMode = !!on;
+    for (const p of this.platforms) this.syncBridge(p);
+  }
+
+  /** Scale answer pod 3D signs alongside the UI text size control. */
+  setTextScale(factor) {
+    this.textScale = factor;
+    for (const p of this.platforms) {
+      p.sign.scale.set(p.baseSignX * factor, p.baseSignY * factor, 1);
+    }
   }
 
   makeStair(pos) {
@@ -119,14 +189,14 @@ export class Station {
       if (p.state !== "hidden") continue;
       p.group.visible = true;
       p.t = 0;
-      if (instant) { p.state = "idle"; p.collider.enabled = true; }
+      if (instant) { p.state = "idle"; p.collider.enabled = true; this.syncBridge(p); }
       else { p.state = "appearing"; p.group.scale.setScalar(0.01); }
     }
   }
 
   reject(p, instant) {
     p.t = 0;
-    if (instant) this.remove(p); else p.state = "sinking";
+    if (instant) this.remove(p); else { p.state = "sinking"; this.syncBridge(p); }
   }
 
   resolve(p, instant) {
@@ -135,7 +205,7 @@ export class Station {
       if (q === p || q.state === "gone" || q.state === "sinking") continue;
       q.collider.enabled = false;
       q.t = 0;
-      if (instant) this.remove(q); else q.state = "fading";
+      if (instant) this.remove(q); else { q.state = "fading"; this.syncBridge(q); }
     }
     p.group.visible = true;
     p.group.scale.setScalar(1);
@@ -144,15 +214,17 @@ export class Station {
     this.setFill(p, 0);
     if (instant) {
       p.state = "docked";
+      this.syncBridge(p);
       this.place(p, p.dock.x, p.dock.y, p.dock.z);
       this.dockLook(p);
       for (const s of this.stairs) { s.state = "shown"; s.mesh.visible = true; s.collider.enabled = true; }
     } else {
       p.state = "rising";
+      this.syncBridge(p);
     }
   }
 
-  remove(p) { p.state = "gone"; p.group.visible = false; p.collider.enabled = false; }
+  remove(p) { p.state = "gone"; p.group.visible = false; p.collider.enabled = false; this.syncBridge(p); }
 
   place(p, x, y, z) { p.group.position.set(x, y, z); p.collider.moveTo(x, y, z); }
 
@@ -170,7 +242,7 @@ export class Station {
           p.t += dt / 0.6;
           const k = Math.min(1, p.t);
           p.group.scale.setScalar(Math.max(0.01, easeOutBack(k)));
-          if (k >= 1) { p.state = "idle"; p.collider.enabled = true; }
+          if (k >= 1) { p.state = "idle"; p.collider.enabled = true; this.syncBridge(p); }
           break;
         }
         case "idle":

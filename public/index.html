@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261228-4">
+<link rel="stylesheet" href="css/style.css?v=20261228-6">
 </head>
 <body>
 <div id="app">
@@ -31,7 +31,9 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h6a2 2 0 0 1 1 .3A2 2 0 0 1 13 4h6v15h-6a1 1 0 0 0-1 1 1 1 0 0 0-1-1H5zm2 2v11h4V6zm6 0v11h4V6z"/></svg>
         <span id="verseCount">0</span>
       </button>
-      <button id="btnTextSize" class="pill text-btn" type="button" aria-label="Increase text size" title="Increase text size (A+)">A+</button>
+      <button id="btnEasy" class="pill toggle-pill" type="button" aria-pressed="false" title="Easy Mode: show walkable bridges to stepping stones and answer pods">Bridges</button>
+      <button id="btnFull3D" class="pill toggle-pill" type="button" aria-pressed="false" title="Full 3D view for unobstructed shooting (V)">3D View</button>
+      <button id="btnTextSize" class="pill text-btn" type="button" aria-label="Increase text and orb font size" title="Increase text and orb font size (A+)">A+</button>
       <button id="btnGuide" class="icon" type="button" aria-label="How to play walkthrough guide" title="Walkthrough guide (?)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 15.2a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4zm1.3-3.4v.7h-2.2v-1.2c0-1.4.9-2 1.8-2.6.8-.5 1.3-.9 1.3-1.7 0-1-.8-1.6-2-1.6-1.1 0-1.9.6-2.2 1.6l-2-.7C8.5 6.4 10.1 5.4 12.2 5.4c2.5 0 4.2 1.4 4.2 3.5 0 1.6-.9 2.5-1.9 3.2-.7.5-1.2.9-1.2 1.7z"/></svg>
       </button>
@@ -80,7 +82,7 @@
       <div id="toasts" aria-live="polite"></div>
       <div id="hint" hidden></div>
       <section id="question" hidden aria-live="polite">
-        <button id="qToggle" type="button" aria-expanded="true"><span id="qPrompt"></span></button>
+        <button id="qToggle" type="button" aria-expanded="true"><span id="qPrompt"></span><span class="q-chev" aria-hidden="true">▾</span></button>
         <ul id="qChoices"></ul>
         <p id="qHow"></p>
       </section>
@@ -147,7 +149,10 @@
       <h2 id="mapTitle">The path</h2>
       <div id="mapGrid"></div>
       <p class="quiet" id="mapNote">Choose an open scene to go there.</p>
-      <button class="close" type="button" data-close>Close</button>
+      <div class="map-actions">
+        <button id="mapUnlockAll" class="primary" type="button" hidden>Explore all 9 scenes</button>
+        <button class="close" type="button" data-close>Close</button>
+      </div>
     </div>
   </div>
 
@@ -168,6 +173,7 @@
       <p class="quiet" id="roomInfo"></p>
       <div class="stack">
         <button class="primary" type="button" data-close>Keep walking</button>
+        <button type="button" id="mEasy" aria-pressed="false">Easy mode bridges: off</button>
         <button type="button" id="mSound" aria-pressed="true">Sound: on</button>
         <div class="row" role="group" aria-label="Text size">
           <span>Text size</span>
@@ -207,7 +213,7 @@
   <!-- ═════════ End summary ═════════ -->
   <div id="summary" class="overlay" hidden>
     <div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="sumTitle">
-      <div class="sum-banner"><img src="assets/scenes/scene-9.jpg?v=20261228-4" alt="East of Eden and the morning star of promise"></div>
+      <div class="sum-banner"><img src="assets/scenes/scene-9.jpg?v=20261228-5" alt="East of Eden and the morning star of promise"></div>
       <p class="eyebrow">Genesis 1 to 3</p>
       <h2 id="sumTitle">The path you took</h2>
       <div id="sumStats" class="sum-stats"></div>
@@ -273,11 +279,16 @@
       <p class="eyebrow">Genesis to the Fall</p>
       <h1>The Trust Path</h1>
       <p class="thesis">Whose word will you stand on?</p>
+      <p class="lobby-hint" id="lobbyPickHint">Tap any of the 9 scenes below to preview &amp; start there:</p>
       <ol id="lobbyGrid" aria-label="Nine scenes in three rows"></ol>
 
       <form id="lobbyForm">
         <label for="playerName">Your name</label>
         <input id="playerName" maxlength="14" autocomplete="nickname" placeholder="Traveler">
+        <label class="easy-check">
+          <input type="checkbox" id="chkEasy">
+          <span><b>Easy mode · Walkable bridges</b> — walk straight onto pods without jumping</span>
+        </label>
         <div class="pair">
           <button class="primary" type="submit" id="btnSolo" disabled>Loading…</button>
           <button type="button" id="btnTogether" aria-expanded="false" disabled>Walk together</button>
@@ -314,6 +325,6 @@
     if (!window.trustPath) document.getElementById("lobbyMsg").textContent = "Still loading. If nothing happens, check your connection and open the page again.";
   }, 9000);
 </script>
-<script type="module" src="js/main.js?v=20261228-4"></script>
+<script type="module" src="js/main.js?v=20261228-5"></script>
 </body>
 </html>

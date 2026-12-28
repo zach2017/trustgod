@@ -19,6 +19,7 @@ export const BOT_RADIUS = 0.55;
 export class Bots {
   constructor(sceneDef, level, root) {
     this.list = [];
+    this.textScale = 1.15;
     sceneDef.stations.forEach((st, k) => {
       st.bots.forEach((def, i) => this.list.push(this.make(def, st, level.stations[k].anchor, i, st.bots.length, k, root)));
     });
@@ -40,25 +41,37 @@ export class Bots {
       : part(G.torus(0.06, 32), mat(0xffd670, { roughness: 0.22, metalness: 0.85, emissive: 0xffb840, emissiveIntensity: 0.55 }), BOT_RADIUS * 1.28, BOT_RADIUS * 1.28, BOT_RADIUS * 1.28);
     const halo = makeGlow(whisper ? 0x63ffa4 : 0xffd066, 3.8, whisper ? 0.55 : 0.72);
     const label = makeLabel(def.label, {
-      size: 0.36, maxWidth: 400,
+      size: 0.44, maxWidth: 440,
       bg: whisper ? "rgba(38,22,60,0.88)" : "rgba(11,16,36,0.86)",
       color: whisper ? "#cdffdc" : "#fff3c4",
       border: whisper ? "#a77bff" : "#f7c95c",
     });
-    label.position.y = 0.75 + label.scale.y / 2;
+    const baseSX = label.scale.x, baseSY = label.scale.y;
+    label.scale.set(baseSX * this.textScale, baseSY * this.textScale, 1);
+    label.position.y = 0.82 + label.scale.y / 2;
     g.add(halo, core, shell, label);
     g.visible = false;
     root.add(g);
     return {
-      def, station, anchor, group: g, core, shell, whisper,
+      def, station, anchor, group: g, core, shell, label, baseSX, baseSY, whisper,
       state: "hidden",            // hidden → alive → dead
       pos: new THREE.Vector3(),
       phase: (i / n) * Math.PI * 2 + k * 1.3,
-      radius: 5.2 + (i % 2) * 2.3,
-      height: 3.0 + (i % 3) * 0.75,
-      speed: (0.3 + 0.05 * i) * (i % 2 ? -1 : 1),
+      // Wider, airier orbit keeps the central 3D scenery wide open while shooting
+      radius: 6.8 + (i % 2) * 2.4,
+      height: 3.4 + (i % 3) * 0.85,
+      speed: (0.26 + 0.045 * i) * (i % 2 ? -1 : 1),
       born: 0, claimedAt: -9,
     };
+  }
+
+  /** Scale all 3D floating orb labels in real time when the player adjusts A+ / A− text size. */
+  setTextScale(factor) {
+    this.textScale = factor;
+    for (const b of this.list) {
+      b.label.scale.set(b.baseSX * factor, b.baseSY * factor, 1);
+      b.label.position.y = 0.82 + b.label.scale.y / 2;
+    }
   }
 
   /** Match the screen to `progress`. Returns the orbs that were newly popped: [{ bot, rec }]. */
