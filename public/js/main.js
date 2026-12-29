@@ -8,6 +8,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { Hud } from "./ui/hud.js";
 import { GuideWizard } from "./ui/guide.js";
+import { CertificateView } from "./ui/certificate.js";
 import { Input } from "./engine/input.js";
 import { AudioEngine } from "./engine/audio.js";
 import { Session } from "./net/session.js";
@@ -34,6 +35,7 @@ async function start(carried) {
   const input = new Input({ canvas: $("view"), joy: $("joy"), knob: $("knob"), btnJump: $("btnJump"), btnFire: $("btnFire") });
   const session = new Session();
   const guide = new GuideWizard({ hud, isTouch: input.touch, disabled: TEST || params.get("peek") === "1" });
+  const certificate = new CertificateView({ hud });
   input.onTouchMode = (v) => { document.body.classList.toggle("touch", v); guide.setTouchMode(v); };
   document.body.classList.toggle("touch", input.touch);
   input.onAnyPress = () => audio.start();
@@ -96,7 +98,7 @@ async function start(carried) {
   let chosenScene = (paramScene >= 1 && paramScene <= 9) ? paramScene : (save?.scene || 1);
   let pickedManually = paramScene >= 1 && paramScene <= 9;
   game.showBackdrop(initialBackdrop);
-  window.trustPath = { game, session, hud, input, audio, guide }; // handy in the browser console
+  window.trustPath = { game, session, hud, input, audio, guide, certificate }; // handy in the browser console
 
   const persist = () => {
     const base = { name: session.me.name, sound: prefs.sound, easy: prefs.easy, speed: prefs.speed, textIdx: prefs.textIdx };
@@ -175,10 +177,23 @@ async function start(carried) {
   };
   $("btnTextSize")?.addEventListener("click", cycleTextSize);
   $("btnTextLobby")?.addEventListener("click", cycleTextSize);
+  const openCertificate = () => {
+    const liveName = game.playing ? session.me.name : nameNow();
+    certificate.open({
+      name: liveName,
+      progress: session.progress,
+      mode: session.mode,
+      code: session.code,
+      roster: session.roster,
+    });
+  };
+  $("btnCertLobby")?.addEventListener("click", openCertificate);
+  hud.on.certificate = openCertificate;
   $("btnGuideLobby")?.addEventListener("click", () => guide.open(0));
   $("btnGuide")?.addEventListener("click", () => guide.open(0));
   hud.on.guide = () => guide.open(0);
-  if (params.get("guide") === "1") guide.open(0);
+  if (params.get("certificate") === "1") openCertificate();
+  else if (params.get("guide") === "1") guide.open(0);
   else guide.maybeShowFirstTimeBanner();
 
   $("btnSolo").textContent = "Walk alone";
@@ -213,10 +228,23 @@ async function start(carried) {
   $("btnFull3D")?.addEventListener("click", toggleFull3D);
   $("btnTextSize")?.addEventListener("click", cycleTextSize);
   $("btnTextLobby")?.addEventListener("click", cycleTextSize);
+  const openCertificate = () => {
+    const liveName = game.playing ? session.me.name : nameNow();
+    certificate.open({
+      name: liveName,
+      progress: session.progress,
+      mode: session.mode,
+      code: session.code,
+      roster: session.roster,
+    });
+  };
+  $("btnCertLobby")?.addEventListener("click", openCertificate);
+  hud.on.certificate = openCertificate;
   $("btnGuideLobby")?.addEventListener("click", () => guide.open(0));
   $("btnGuide")?.addEventListener("click", () => guide.open(0));
   hud.on.guide = () => guide.open(0);
-  if (params.get("guide") === "1") guide.open(0);
+  if (params.get("certificate") === "1") openCertificate();
+  else if (params.get("guide") === "1") guide.open(0);
   else guide.maybeShowFirstTimeBanner();
 
   updateSoloLabel();
@@ -326,6 +354,7 @@ async function start(carried) {
     if (!game.playing) return;
     if (hud.cardOpen) { if (code === "Enter" || code === "KeyE" || code === "Escape") hud.dismissCard(); return; }
     if (hud.overlay === "guide") { if (code === "Escape") guide.close(); return; }
+    if (hud.overlay === "certificate") { if (code === "Escape") certificate.close(); return; }
     if (hud.overlay) { if (code === "Escape" || code === "KeyM") hud.close(); return; }
     if (code === "KeyM") game.openMap();
     else if (code === "KeyJ") hud.openJournal(game.progress, session.mode !== "solo");

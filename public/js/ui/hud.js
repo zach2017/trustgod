@@ -53,6 +53,10 @@ export class Hud {
     $("mLeave").addEventListener("click", () => { this.close(); this.on.leave?.(); });
     $("mSummary").addEventListener("click", () => { this.close(); this.on.summary?.(); });
     $("mGuide")?.addEventListener("click", () => { this.on.guide?.(); });
+    $("mCert")?.addEventListener("click", () => { this.on.certificate?.(); });
+    $("mapCert")?.addEventListener("click", () => { this.on.certificate?.(); });
+    $("journalCert")?.addEventListener("click", () => { this.on.certificate?.(); });
+    $("sumCert")?.addEventListener("click", () => { this.on.certificate?.(); });
     $("coachGuide")?.addEventListener("click", () => { this.on.guide?.(); });
     $("coachHide")?.addEventListener("click", () => { this.coachHidden = true; $("coach").hidden = true; });
     $("sumAgain").addEventListener("click", () => { this.close(); this.on.restart?.(); });

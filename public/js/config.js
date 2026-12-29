@@ -39,5 +39,5 @@ export const CONFIG = {
 export const LETTER_COLORS = ["#63c7ee", "#ffa25e", "#c5a8ff", "#8be0a4"];
 
 /** Bump this tag whenever images, textures or shaders change to bypass browser cache. */
-export const ASSET_VERSION = "20261228-5";
+export const ASSET_VERSION = "20261228-7";
 export const assetUrl = (path) => (path ? `${path}${path.includes("?") ? "&" : "?"}v=${ASSET_VERSION}` : "");

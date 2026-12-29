@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261228-6">
+<link rel="stylesheet" href="css/style.css?v=20261228-7">
 </head>
 <body>
 <div id="app">
@@ -151,6 +151,7 @@
       <p class="quiet" id="mapNote">Choose an open scene to go there.</p>
       <div class="map-actions">
         <button id="mapUnlockAll" class="primary" type="button" hidden>Explore all 9 scenes</button>
+        <button id="mapCert" class="close" type="button">Print Certificate</button>
         <button class="close" type="button" data-close>Close</button>
       </div>
     </div>
@@ -162,7 +163,10 @@
       <h2 id="journalTitle">Verses found</h2>
       <p class="quiet" id="journalCount"></p>
       <div id="journalList"></div>
-      <button class="close" type="button" data-close>Close</button>
+      <div class="map-actions">
+        <button id="journalCert" class="primary" type="button">Print Certificate</button>
+        <button class="close" type="button" data-close>Close</button>
+      </div>
     </div>
   </div>
 
@@ -188,6 +192,7 @@
           <button type="button" id="mFaster" aria-label="Faster">+</button>
         </div>
         <button type="button" id="mGuide">Walkthrough guide (5 steps)</button>
+        <button type="button" id="mCert">Print progress certificate</button>
         <button type="button" id="mHow" aria-expanded="false">Quick controls</button>
         <div id="howText" hidden>
           <p><b>Move</b> with the left stick, or W A S D. <b>Look</b> by dragging, or with the mouse.</p>
@@ -213,7 +218,7 @@
   <!-- ═════════ End summary ═════════ -->
   <div id="summary" class="overlay" hidden>
     <div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="sumTitle">
-      <div class="sum-banner"><img src="assets/scenes/scene-9.jpg?v=20261228-5" alt="East of Eden and the morning star of promise"></div>
+      <div class="sum-banner"><img src="assets/scenes/scene-9.jpg?v=20261228-7" alt="East of Eden and the morning star of promise"></div>
       <p class="eyebrow">Genesis 1 to 3</p>
       <h2 id="sumTitle">The path you took</h2>
       <div id="sumStats" class="sum-stats"></div>
@@ -225,9 +230,67 @@
       <blockquote id="sumVerse"></blockquote>
       <cite id="sumRef"></cite>
       <div class="stack">
-        <button class="primary" type="button" id="sumMap">Revisit a scene</button>
+        <button class="primary" type="button" id="sumCert">Print Certificate</button>
+        <button type="button" id="sumMap">Revisit a scene</button>
         <button type="button" id="sumAgain">Walk it again</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ═════════ Printable Certificate of Progress & Stages ═════════ -->
+  <div id="certificate" class="overlay" hidden>
+    <div class="cert-wrap" role="dialog" aria-modal="true" aria-labelledby="certKind">
+      <div class="cert-toolbar no-print">
+        <label class="cert-name-edit">
+          <span>Name on certificate</span>
+          <input id="certNameInput" maxlength="40" autocomplete="off" placeholder="Traveler">
+        </label>
+        <div class="cert-toolbar-btns">
+          <button id="certPrint" class="primary" type="button">Print / Save PDF</button>
+          <button id="certClose" class="close" type="button">Close</button>
+        </div>
+      </div>
+
+      <article class="cert-paper" id="certPaper">
+        <div class="cert-frame">
+          <header class="cert-head">
+            <div class="cert-banner"><img id="certHeroImg" alt=""></div>
+            <p class="cert-kicker">THE TRUST PATH · GENESIS 1 TO 3</p>
+            <h2 id="certKind">Certificate of Progress</h2>
+            <p class="cert-presented">This certifies that</p>
+            <p id="certRecipient" class="cert-recipient">Traveler</p>
+            <p id="certSubtitle" class="cert-subtitle"></p>
+            <p id="certMeta" class="cert-meta"></p>
+          </header>
+
+          <section id="certStats" class="cert-stats" aria-label="Score and progress summary"></section>
+
+          <div class="cert-trust-bar" aria-label="Trust meter summary">
+            <span class="pole self">Trust Self</span>
+            <div class="cert-track"><div class="cert-mid"></div><div id="certTrustMark" class="cert-mark"></div></div>
+            <span class="pole god">Trust God</span>
+            <strong id="certTrustVal">0</strong>
+          </div>
+
+          <section id="certPlayers" class="cert-players" hidden></section>
+
+          <section class="cert-stages-wrap" aria-label="All nine Genesis stages">
+            <h3 class="cert-section-title">Stage-by-Stage Progress (3×3 Genesis Grid)</h3>
+            <div id="certStages" class="cert-stages"></div>
+          </section>
+
+          <footer class="cert-foot">
+            <div class="cert-scripture">
+              <blockquote id="certVerse"></blockquote>
+              <cite id="certRef"></cite>
+            </div>
+            <div class="cert-sigs">
+              <div class="cert-sig"><span class="line"></span><small>Guide / Teacher</small></div>
+              <div class="cert-sig"><span class="line" id="certDateVal"></span><small>Date</small></div>
+            </div>
+          </footer>
+        </div>
+      </article>
     </div>
   </div>
 
@@ -271,6 +334,7 @@
     </div>
     <div class="lobby-tools">
       <button id="btnTextLobby" class="pill text-btn" type="button" aria-label="Increase text size" title="Increase text size (A+)">A+ Text</button>
+      <button id="btnCertLobby" class="pill" type="button" title="View &amp; print your certificate of progress">Certificate</button>
       <button id="btnGuideLobby" class="pill" type="button" title="Open 5-step walkthrough guide">How to play</button>
       <button id="btnPeek" class="pill" type="button" aria-pressed="false" title="Inspect the 3D scene behind the title screen">Preview 3D</button>
       <claude-share></claude-share>
@@ -325,6 +389,6 @@
     if (!window.trustPath) document.getElementById("lobbyMsg").textContent = "Still loading. If nothing happens, check your connection and open the page again.";
   }, 9000);
 </script>
-<script type="module" src="js/main.js?v=20261228-5"></script>
+<script type="module" src="js/main.js?v=20261228-7"></script>
 </body>
 </html>
